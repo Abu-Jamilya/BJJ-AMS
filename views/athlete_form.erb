@@ -1,0 +1,74 @@
+<%
+  editing=@path.end_with?('/edit')
+  a=editing ? pick('athletes') : {}
+  rank=editing ? @s.current_rank(a['id']) : {}
+  cancel=editing ? "/athletes/#{a['id']}" : '/athletes'
+%>
+<%= back(cancel,editing ? 'Athlete profile' : 'Athletes') %><%= heading(editing ? 'Edit profile' : 'New athlete') %>
+<form method="post" class="form panel">
+  <%= fields(a['version']) %>
+  <fieldset>
+    <legend>Profile</legend>
+    <label>
+      Full name
+      <input name="name" required maxlength="100" autocomplete="off" value="<%= h(val('name',a['name'])) %>" autofocus>
+    </label>
+    <div class="pair">
+      <label>
+        Group <small>optional</small>
+        <input name="team_group" maxlength="80" value="<%= h(val('team_group',a['team_group'])) %>" placeholder="e.g. Competition team">
+      </label>
+      <label>
+        Status
+        <select name="active">
+          <%= options([[1,'Active'],[0,'Paused']],val('active',a.fetch('active',1))) %>
+        </select>
+      </label>
+    </div>
+    <label>
+      Club <small>optional</small>
+      <input name="club" maxlength="120" value="<%= h(val('club',a['club'])) %>" placeholder="e.g. NU Grappling">
+    </label>
+    <div class="pair">
+      <label>
+        Weight (kg) <small>optional</small>
+        <input type="number" name="weight_kg" inputmode="decimal" min="0.1" max="1000" step="0.1" value="<%= h(val('weight_kg',a['weight_kg'])) %>">
+      </label>
+      <label>
+        Height (cm) <small>optional</small>
+        <input type="number" name="height_cm" inputmode="decimal" min="0.1" max="300" step="0.1" value="<%= h(val('height_cm',a['height_cm'])) %>">
+      </label>
+    </div>
+    <label>
+      Coach notes <small>optional</small>
+      <textarea name="notes" maxlength="4000" rows="3"><%= h(val('notes',a['notes'])) %></textarea>
+    </label>
+  </fieldset>
+  <% if !editing || rank['baseline']==1 %>
+    <fieldset>
+      <legend>Starting rank</legend>
+      <div class="pair">
+        <label>
+          Current belt
+          <select name="belt">
+            <%= options(BELTS,val('belt',rank.fetch('belt','white'))) %>
+          </select>
+        </label>
+        <label>
+          Stripes
+          <select name="stripes">
+            <%= options((0..4).map { |i| [i,i] },val('stripes',rank.fetch('stripes',0))) %>
+          </select>
+        </label>
+      </div>
+      <label>
+        Tracking start date
+        <input type="date" name="awarded_on" required max="<%= @today %>" value="<%= h(val('awarded_on',rank.fetch('awarded_on',@today))) %>">
+        <small>Attendance and assessments from this date count toward the next promotion.</small>
+      </label>
+    </fieldset>
+  <% end %>
+  <div class="form-actions">
+    <button class="button primary">Save athlete</button><a href="<%= cancel %>">Cancel</a>
+  </div>
+</form>

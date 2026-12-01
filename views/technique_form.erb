@@ -1,0 +1,22 @@
+<%= back('/techniques','Technique library') %><%= heading('New technique') %>
+<form method="post" class="form panel">
+  <%= fields %>
+  <fieldset>
+    <label>
+      Technique name
+      <input name="name" maxlength="120" required value="<%= h(val('name')) %>" autofocus>
+    </label>
+    <label>
+      Category
+      <input name="category" list="categories" required maxlength="80" placeholder="e.g. Control" value="<%= h(val('category')) %>">
+      <datalist id="categories">
+        <% @s.rows('SELECT DISTINCT category FROM techniques ORDER BY category').each do |t| %>
+          <option value="<%= h(t['category']) %>"></option>
+        <% end %>
+      </datalist>
+    </label>
+  </fieldset>
+  <div class="form-actions">
+    <button class="button primary">Add technique</button><a href="/techniques">Cancel</a>
+  </div>
+</form>

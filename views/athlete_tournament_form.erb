@@ -1,0 +1,65 @@
+<%
+  athlete = pick('athletes')
+  profile = "/athletes/#{athlete['id']}"
+  editing = @path.end_with?('/edit')
+  if editing
+    event = @s.one('SELECT c.*,e.result FROM competitions c JOIN entries e ON e.competition_id=c.id WHERE c.id=? AND e.athlete_id=?',
+                   @path.split('/')[4].to_i,athlete['id'])
+    raise Missing unless event
+  else
+    available = @s.rows(<<~SQL,athlete['id'])
+      SELECT c.* FROM competitions c
+      WHERE NOT EXISTS (SELECT 1 FROM entries e WHERE e.competition_id=c.id AND e.athlete_id=?)
+      ORDER BY c.event_on DESC,c.name,c.id
+    SQL
+    selection = val('competition_id', available.empty? ? 'new' : '')
+  end
+%>
+<%= back(profile,athlete['name']) %>
+<%= heading(editing ? 'Edit tournament result' : 'Add tournament',athlete['name']) %>
+<form method="post" class="form panel">
+  <%= fields(editing ? event['version'] : nil) %>
+  <fieldset>
+    <legend>Tournament</legend>
+    <% if editing %>
+      <strong><%= h(event['name']) %></strong>
+      <p class="muted"><%= h([date_label(event['event_on'],true),event['place']].reject(&:empty?).join(' · ')) %></p>
+    <% else %>
+      <label>
+        Team calendar
+        <select name="competition_id" required data-event-picker>
+          <% unless available.empty? %><option value="">Choose a tournament</option><% end %>
+          <%= options(available.map { |c| [c['id'], [c['name'],date_label(c['event_on'],true),c['place']].reject(&:empty?).join(' · ')] },selection) %>
+          <%= options([['new','Create a new tournament…']], selection) %>
+        </select>
+      </label>
+    <% end %>
+  </fieldset>
+  <% unless editing %>
+    <fieldset data-new-event>
+      <legend>New tournament details</legend>
+      <label>Tournament name
+        <input name="name" maxlength="140" data-required-for-new value="<%= h(val('name')) %>">
+      </label>
+      <div class="pair">
+        <label>Date
+          <input type="date" name="event_on" data-required-for-new value="<%= h(val('event_on',@today)) %>">
+        </label>
+        <label>Location <small>optional</small>
+          <input name="place" maxlength="140" value="<%= h(val('place')) %>">
+        </label>
+      </div>
+    </fieldset>
+  <% end %>
+  <fieldset>
+    <legend>Athlete result</legend>
+    <label>Result or placing
+      <input name="result" list="tournament-results" required maxlength="100" placeholder="e.g. Gold, 5th place, or Competed" value="<%= h(val('result',editing ? event['result'] : '')) %>">
+    </label>
+    <%= render('tournament_results') %>
+  </fieldset>
+  <div class="form-actions">
+    <button class="button primary">Save result</button>
+    <a href="<%= profile %>">Cancel</a>
+  </div>
+</form>

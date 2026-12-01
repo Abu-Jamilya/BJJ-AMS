@@ -1,0 +1,29 @@
+<%
+  templates = @s.rows('SELECT * FROM session_templates ORDER BY name COLLATE NOCASE, id')
+  athletes = @s.rows(<<~SQL).group_by { |row| row['template_id'] }
+    SELECT t.template_id, a.name FROM template_athletes t
+    JOIN athletes a ON a.id=t.athlete_id ORDER BY a.name, a.id
+  SQL
+%>
+<%= heading('Session templates', nil, link('/templates/new','＋ New template')) %>
+<div class="template-grid">
+  <% templates.each do |t| %>
+    <article class="panel template-card">
+      <div class="panelbody">
+        <div class="template-meta">
+          <span class="tag"><%= h(t['kind']) %></span>
+          <span><%= t['minutes'] %> min</span>
+        </div>
+        <h2><%= h(t['name']) %></h2>
+        <p><%= h([t['club'], t['title']].reject(&:empty?).join(' · ')) %></p>
+        <% if athletes.key?(t['id']) %>
+          <p class="muted"><%= h(athletes[t['id']].map { |a| a['name'] }.join(', ')) %></p>
+        <% end %>
+      </div>
+      <div class="form-actions">
+        <%= link("/templates/#{t['id']}/use",'Log session') %>
+        <a href="/templates/<%= t['id'] %>/edit">Edit</a>
+      </div>
+    </article>
+  <% end %>
+</div>

@@ -1,0 +1,26 @@
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Session</th>
+        <th>Date</th>
+        <th>Format</th>
+        <th>Attended</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @table_sessions.each do |s| %>
+        <tr>
+          <td>
+            <a href="/sessions/<%= s['id'] %>"><%= h(s['title']) %></a>
+          </td>
+          <td><%= date_label(s['held_on'],true) %></td>
+          <td>
+            <span class="tag"><%= h(s['kind']) %></span>
+          </td>
+          <td class="digit"><%= s['attendees'] %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>

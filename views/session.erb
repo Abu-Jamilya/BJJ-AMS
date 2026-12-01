@@ -1,0 +1,52 @@
+<%
+  s=pick('sessions')
+  id=s['id']
+  team=@s.rows('SELECT a.* FROM athletes a JOIN attendance t ON t.athlete_id=a.id WHERE t.session_id=? ORDER BY name',id)
+  techniques=@s.rows('SELECT t.* FROM techniques t JOIN session_techniques st ON st.technique_id=t.id WHERE st.session_id=? ORDER BY name',id)
+  details = [s['club'], date_label(s['held_on'],true), s['kind'], "#{s['minutes']} min"].reject(&:empty?)
+%>
+<%= back('/sessions','All sessions') %><%= heading(s['title'],details.join(' · '),link("/sessions/#{id}/edit",'Edit','secondary')) %>
+<div class="two-panels">
+  <section class="panel">
+    <div class="panelhead">
+      <h2>
+        Attended <small><%= team.size %></small>
+      </h2>
+    </div>
+    <% if team.empty? %>
+      <%= blank('No attendance recorded yet') %>
+    <% else %>
+      <div class="stack">
+        <% team.each do |a| %>
+          <div>
+            <%= person(a) %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+  <section class="panel">
+    <div class="panelhead">
+      <h2>Session techniques</h2>
+    </div>
+    <% if techniques.empty? %>
+      <%= blank('No techniques recorded yet') %>
+    <% else %>
+      <div class="stack">
+        <% techniques.each do |t| %>
+          <div>
+            <b><%= h(t['name']) %></b><span><%= h(t['category']) %></span>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+</div>
+<% unless s['notes'].empty? %>
+  <section class="panel">
+    <div class="panelhead">
+      <h2>Notes</h2>
+    </div>
+    <p class="notes"><%= h(s['notes']) %></p>
+  </section>
+<% end %>

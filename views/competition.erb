@@ -1,0 +1,37 @@
+<%
+  c=pick('competitions')
+  id=c['id']
+  team=@s.rows('SELECT a.*,e.result FROM entries e JOIN athletes a ON a.id=e.athlete_id WHERE competition_id=? ORDER BY name',id)
+%>
+<%= back('/competitions','All competitions') %><%= heading(c['name'],[date_label(c['event_on'],true),c['place']].reject(&:empty?).join(' · '),link("/competitions/#{id}/edit",'Edit entries','secondary')) %>
+<section class="panel">
+  <div class="panelhead">
+    <h2>
+      Entries and results <small><%= team.size %></small>
+    </h2>
+  </div>
+  <% if team.empty? %>
+    <%= blank('No athletes entered yet') %>
+  <% else %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Athlete</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% team.each do |a| %>
+            <tr>
+              <td><%= person(a) %></td>
+              <td>
+                <span class="tag"><%= h(a['result']) %></span>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>

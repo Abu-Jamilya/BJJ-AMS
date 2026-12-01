@@ -1,0 +1,30 @@
+<%
+  a=pick('athletes')
+  cancel="/athletes/#{a['id']}"
+  rank=@s.current_rank(a['id'])
+  p=@s.progress(a['id'],rank)
+%>
+<%= back(cancel,a['name']) %><%= heading('Confirm promotion',a['name']) %>
+<% if p %>
+  <form method="post" class="form panel">
+    <%= fields %>
+    <input type="hidden" name="rank_id" value="<%= h(val('rank_id',rank['id'])) %>">
+    <fieldset>
+      <legend>New rank</legend>
+      <p>
+        <%= badge(rank['belt'],rank['stripes']) %> <span class="muted">→</span> <%= badge(p[:belt],p[:stripes]) %>
+      </p>
+      <p>Award date — <%= date_label(@today,true) %>. The next tracking period starts tomorrow.</p>
+      <p class="callout"><%= p[:ready] ? 'Both promotion criteria have been met.' : 'To promote early, record the reason below.' %></p>
+      <label>
+        Coach comment <small><%= p[:ready] ? 'optional' : 'required' %></small>
+        <textarea name="note" rows="3" maxlength="1000" <%= 'required' unless p[:ready] %>><%= h(val('note')) %></textarea>
+      </label>
+    </fieldset>
+    <div class="form-actions">
+      <button class="button primary">Award rank</button><a href="<%= cancel %>">Cancel</a>
+    </div>
+  </form>
+<% else %>
+  <%= blank('This athlete has reached the highest belt tracked by the club.') %>
+<% end %>

@@ -1,0 +1,115 @@
+<%
+  editing = @path.end_with?('/edit')
+  using_template = @path.end_with?('/use')
+  template_source = @path.start_with?('/templates/')
+  template_form = template_source && !using_template
+  s = (editing || using_template) ? pick(template_source ? 'session_templates' : 'sessions') : {}
+  id = s['id']
+  if template_source
+    cancel = '/templates'
+    back_label = 'Templates'
+    defaults = @s.rows('SELECT athlete_id FROM template_athletes WHERE template_id=?', id)
+    techniques = @s.rows('SELECT technique_id FROM template_techniques WHERE template_id=?', id)
+  else
+    cancel = editing ? "/sessions/#{id}" : '/sessions'
+    back_label = 'Session log'
+    defaults = @s.rows('SELECT athlete_id FROM attendance WHERE session_id=?', id)
+    techniques = @s.rows('SELECT technique_id FROM session_techniques WHERE session_id=?', id)
+  end
+  usual_ids = defaults.map { |r| r['athlete_id'] }
+  members = selected('athlete', using_template ? [] : usual_ids)
+  tech = selected('technique', techniques.map { |r| r['technique_id'] })
+  title = if template_form
+    editing ? 'Edit template' : 'New template'
+  else
+    editing ? 'Edit session' : 'Log session'
+  end
+  shortcut = link('/templates', 'Choose a template', 'secondary') if @path == '/sessions/new'
+%>
+<%= back(cancel, back_label) %>
+<%= heading(title, using_template ? "Using template “#{s['name']}”" : nil, shortcut) %>
+<form method="post" class="form panel">
+  <%= fields(editing ? s['version'] : nil) %>
+  <fieldset>
+    <legend>Session</legend>
+    <% if template_form %>
+      <label>
+        Template name
+        <input name="name" required maxlength="120" value="<%= h(val('name',s['name'])) %>" placeholder="e.g. Tuesday No-Gi">
+      </label>
+    <% end %>
+    <label>
+      Session topic
+      <input name="title" required maxlength="120" placeholder="e.g. Guard retention" value="<%= h(val('title',s['title'])) %>">
+    </label>
+    <label>
+      Club <small>optional</small>
+      <input name="club" maxlength="120" value="<%= h(val('club',s['club'])) %>" placeholder="e.g. NU Grappling">
+    </label>
+    <div class="<%= template_form ? 'pair' : 'triple' %>">
+      <% unless template_form %>
+        <label>
+          Date
+          <input type="date" required name="held_on" max="<%= @today %>" value="<%= h(val('held_on',s.fetch('held_on',@today))) %>">
+        </label>
+      <% end %>
+      <label>
+        Format
+        <select name="kind">
+          <%= options(KINDS.map { |k| [k,k] },val('kind',s['kind'])) %>
+        </select>
+      </label>
+      <label>
+        Duration (minutes)
+        <input type="number" min="1" max="1440" required name="minutes" value="<%= h(val('minutes',s.fetch('minutes',90))) %>">
+      </label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend><%= template_form ? 'Usual athletes' : 'Attended' %></legend>
+    <%
+      team = @s.roster
+      if using_template
+        regulars, others = team.partition { |athlete| usual_ids.include?(athlete['id']) }
+        team = regulars + others
+      end
+      if team.empty?
+    %>
+      <p class="muted">Add athletes to the roster to see their names here.</p>
+    <% else %>
+      <div class="check-grid">
+        <% team.each do |a| %>
+          <label class="check">
+            <input type="checkbox" name="athlete" value="<%= a['id'] %>" <%= 'checked' if members.include?(a['id'].to_s) %>>
+            <span><%= h(a['name']) %><%= ' · paused' if a['active']==0 %></span>
+            <% if using_template && usual_ids.include?(a['id']) %><small>Usual athlete</small><% end %>
+          </label>
+        <% end %>
+      </div>
+    <% end %>
+  </fieldset>
+  <fieldset>
+    <legend>Session techniques</legend>
+    <div class="check-grid">
+      <% @s.rows('SELECT * FROM techniques ORDER BY name').each do |t| %>
+        <label class="check">
+          <input type="checkbox" name="technique" value="<%= t['id'] %>" <%= 'checked' if tech.include?(t['id'].to_s) %>>
+          <span><%= h(t['name']) %></span>
+        </label>
+      <% end %>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>
+      Notes <small>optional</small>
+    </legend>
+    <label>
+      <span class="sr">Session notes</span>
+      <textarea rows="3" maxlength="4000" name="notes"><%= h(val('notes',s['notes'])) %></textarea>
+    </label>
+  </fieldset>
+  <div class="form-actions">
+    <button class="button primary"><%= template_form ? 'Save template' : 'Save session' %></button>
+    <a href="<%= cancel %>">Cancel</a>
+  </div>
+</form>

@@ -1,0 +1,151 @@
+<% case @path
+when '/athletes'
+ team=@s.roster %>
+  <%= heading('Athletes',nil,link('/athletes/new','＋ Add athlete')) %>
+  <section class="panel">
+    <div class="panelhead">
+      <h2>
+        Team roster <small><%= team.size %></small>
+      </h2>
+      <% unless team.empty? %>
+        <input class="search" type="search" aria-label="Search roster" placeholder="Search athletes…" data-filter="roster">
+      <% end %>
+    </div>
+    <% if team.empty? %>
+      <%= blank('Your roster is empty','Add an athlete and record their current belt.') %>
+    <% else %>
+      <div class="table-wrap">
+        <table id="roster">
+          <thead>
+            <tr>
+              <th>Athlete</th>
+              <th>Belt · stripes</th>
+              <th>Club and group</th>
+              <th>Attendance</th>
+              <th>Next promotion</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% team.each do |a| %>
+              <tr>
+                <td><%= person(a) %></td>
+                <td><%= badge(a['belt'],a['stripes']) %></td>
+                <td><%= h([a['club'], a['team_group']].reject(&:empty?).join(' · ')) %></td>
+                <td><%= a['visits'] %></td>
+                <td>
+                  <%
+                    progress=@s.progress(a['id'],a)
+                    if progress.nil?
+                  %>
+                    Black belt
+                  <% elsif progress[:ready] %>
+                    <span class="tag good">Ready for review</span>
+                  <% else %>
+                    <%= progress[:visits] %> / <%= progress[:goal_visits] %> sessions · <%= progress[:skills] %> / <%= progress[:goal_skills] %> skills
+                  <% end %>
+                </td>
+                <td><%= a['active']==1 ? 'Active' : 'Paused' %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+      <p class="no-match" hidden>No matches.</p>
+    <% end %>
+  </section>
+<%
+  when '/sessions'
+  items=@s.sessions
+%>
+  <%= heading('Sessions',nil,link('/sessions/new','＋ Log session')) %>
+  <section class="panel">
+    <div class="panelhead">
+      <h2>
+        Session log <small><%= items.size %></small>
+      </h2>
+      <a href="/templates">Session templates ↗</a>
+    </div>
+    <%= items.empty? ? blank('No sessions yet','Log a session to record the topic, format, and attendance.') : sessions_table(items) %>
+  </section>
+<%
+  when '/techniques'
+  items=@s.rows('SELECT t.*, (SELECT COUNT(*) FROM session_techniques st WHERE st.technique_id=t.id) sessions, (SELECT COUNT(*) FROM assessments a WHERE a.technique_id=t.id) reviews FROM techniques t ORDER BY category,name')
+%>
+  <%= heading('Techniques',nil,link('/techniques/new','＋ Add technique')) %>
+  <section class="panel">
+    <div class="panelhead">
+      <h2>
+        Technique library <small><%= items.size %></small>
+      </h2>
+      <input type="search" class="search" aria-label="Search techniques" placeholder="Search techniques…" data-filter="catalog">
+    </div>
+    <div class="table-wrap">
+      <table id="catalog">
+        <thead>
+          <tr>
+            <th>Technique</th>
+            <th>Category</th>
+            <th>Sessions</th>
+            <th>Assessments</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% items.each do |t| %>
+            <tr>
+              <td>
+                <b><%= h(t['name']) %></b>
+              </td>
+              <td>
+                <span class="tag"><%= h(t['category']) %></span>
+              </td>
+              <td><%= t['sessions'] %></td>
+              <td><%= t['reviews'] %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p class="no-match" hidden>No matches.</p>
+  </section>
+<%
+  when '/competitions'
+  items=@s.competitions
+%>
+  <%= heading('Competitions',nil,link('/competitions/new','＋ Add competition')) %>
+  <section class="panel">
+    <div class="panelhead">
+      <h2>
+        Team calendar <small><%= items.size %></small>
+      </h2>
+    </div>
+    <% if items.empty? %>
+      <%= blank('No competitions yet','Add a competition to track team entries and results.') %>
+    <% else %>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Competition</th>
+              <th>Date</th>
+              <th>Location</th>
+              <th>Athletes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% items.each do |c| %>
+              <tr>
+                <td>
+                  <a href="/competitions/<%= c['id'] %>"><%= h(c['name']) %></a>
+                </td>
+                <td><%= date_label(c['event_on'],true) %></td>
+                <td><%= h(c['place']) %></td>
+                <td><%= c['entrants'] %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </section>
+<% end %>

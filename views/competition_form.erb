@@ -1,0 +1,53 @@
+<%
+  editing=@path.end_with?('/edit')
+  c=editing ? pick('competitions') : {}
+  id=c['id']
+  cancel=editing ? "/competitions/#{id}" : '/competitions'
+  entries=@s.rows('SELECT * FROM entries WHERE competition_id=?',id).to_h { |r| [r['athlete_id'].to_s,r['result']] }
+  members=selected('athlete',entries.keys)
+%>
+<%= back(cancel,'Competitions') %><%= heading(editing ? 'Edit competition' : 'New competition') %>
+<form method="post" class="form panel">
+  <%= fields(c['version']) %>
+  <fieldset>
+    <legend>Competition</legend>
+    <label>
+      Competition name
+      <input name="name" required maxlength="140" value="<%= h(val('name',c['name'])) %>" autofocus>
+    </label>
+    <div class="pair">
+      <label>
+        Date
+        <input type="date" name="event_on" required value="<%= h(val('event_on',c.fetch('event_on',@today))) %>">
+      </label>
+      <label>
+        Location <small>optional</small>
+        <input name="place" maxlength="140" value="<%= h(val('place',c['place'])) %>">
+      </label>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Entries and results</legend>
+    <%
+      team=@s.roster
+      if team.empty?
+    %>
+      <p class="muted">Add athletes to the roster to enter them in this competition.</p>
+    <% else %>
+      <% team.each do |a| %>
+        <div class="entry">
+          <label class="check">
+            <input type="checkbox" name="athlete" value="<%= a['id'] %>" <%= 'checked' if members.include?(a['id'].to_s) %>>
+            <span><%= h(a['name']) %></span>
+          </label>
+          <input name="result_<%= a['id'] %>" list="tournament-results" maxlength="100" aria-label="Result · <%= h(a['name']) %>"
+                 value="<%= h(val("result_#{a['id']}", entries.fetch(a['id'].to_s,'Registered'))) %>">
+        </div>
+      <% end %>
+      <%= render('tournament_results') %>
+    <% end %>
+  </fieldset>
+  <div class="form-actions">
+    <button class="button primary">Save competition</button><a href="<%= cancel %>">Cancel</a>
+  </div>
+</form>

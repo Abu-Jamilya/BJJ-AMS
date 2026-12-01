@@ -1,0 +1,86 @@
+<%
+  team=@s.roster
+  sessions=@s.sessions
+  week_start=@today-(@today.cwday-1)
+  week=sessions.select { |s| s['held_on']>=week_start.iso8601 }
+  visits=week.sum { |s| s['attendees'] }
+  active=team.count { |a| a['active']==1 }
+  events=@s.competitions.select { |c| c['event_on']>=@today.iso8601 }.sort_by { |c| c['event_on'] }
+  skills=@s.value('SELECT COUNT(*) FROM assessments')
+  week_end=week_start+6
+%>
+<%= heading('Team overview',nil,link('/sessions/new','＋ Log session')) %>
+<section class="weekhero">
+  <div class="hero-copy">
+    <div class="eyebrow">
+      <span class="live-dot"></span> TRAINING WEEK
+    </div>
+    <h2><%= week_start.month==week_end.month ? week_start.day : date_label(week_start) %> — <%= date_label(week_end) %></h2>
+    <p>
+      <%= amount(week.size,%w[session sessions]) %><span> / </span><%= amount(visits,%w[visit visits]) %>
+    </p>
+  </div>
+  <div class="belt-art" aria-hidden="true">
+    <div class="weave belt-under">
+    </div>
+    <div class="weave belt-over">
+      <i></i>
+    </div>
+  </div>
+</section>
+<div class="metrics">
+  <% [['Athletes',active,'on the active roster','/athletes','people'],['Sessions',sessions.size,'logged by the club','/sessions','calendar'],['Skill assessments',skills,'coach observations','/techniques','book'],['Competitions',events.size,'upcoming events','/competitions','flag']].each do |label,n,detail,url,icon| %>
+    <a class="metric" href="<%= url %>"><span class="metric-label"><span class="icon i-<%= icon %>" aria-hidden="true"></span><%= label %></span><strong><%= n %></strong><small><%= detail %></small></a>
+  <% end %>
+</div>
+<div class="dash-grid">
+  <section class="panel">
+    <div class="panelhead">
+      <h2>Recent sessions</h2>
+      <a href="/sessions">Session log <span aria-hidden="true">↗</span></a>
+    </div>
+    <% if sessions.empty? %>
+      <div class="first-session">
+        <span class="large-icon"><span class="icon i-calendar"></span></span>
+        <h3>No sessions logged yet</h3>
+        <p>Log your first session to track attendance and techniques.</p>
+        <%= link('/sessions/new','Log session','secondary') %>
+      </div>
+    <% else %>
+      <%= sessions_table(sessions.first(5)) %>
+    <% end %>
+  </section>
+  <section class="panel activity">
+    <div class="panelhead">
+      <h2>Attendance</h2>
+    </div>
+    <div class="chart-caption">
+      Visits over the last 7 days
+    </div>
+    <%
+      days=(@today-6..@today).to_a
+      counts=days.map { |d| sessions.select { |s| s['held_on']==d.iso8601 }.sum { |s| s['attendees'] } }
+      peak=[counts.max,1].max
+    %>
+    <div class="chart">
+      <% days.zip(counts).each do |d,n| %>
+        <div class="bar-col <%= 'today' if d==@today %>" title="<%= date_label(d) %> · <%= n %>">
+          <b><%= n %></b><span class="bar-track"><i style="height:<%= n*100/peak %>%"></i></span><small><%= WEEKDAYS[d.wday] %></small>
+        </div>
+      <% end %>
+    </div>
+  </section>
+</div>
+<section class="panel">
+  <div class="panelhead">
+    <h2>Upcoming competitions</h2>
+    <a href="/competitions/new">Add competition <span aria-hidden="true">＋</span></a>
+  </div>
+  <% if events.empty? %>
+    <%= blank('No upcoming competitions','Add an event to start the team entry list.') %>
+  <% else %>
+    <% events.first(3).each do |c| %>
+      <a class="event-row" href="/competitions/<%= c['id'] %>"><b><%= h(c['name']) %></b><span><%= date_label(c['event_on'],true) %> · <%= amount(c['entrants'],%w[entrant entrants]) %></span></a>
+    <% end %>
+  <% end %>
+</section>

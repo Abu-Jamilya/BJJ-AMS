@@ -1,0 +1,63 @@
+<%
+  rules=@s.one('SELECT * FROM rules')
+  backups=@s.backups
+  copy_labels = {'auto'=>'Automatic', 'manual'=>'Manual', 'safety'=>'Before restore', 'upgrade'=>'Before upgrade'}
+%>
+<%= heading('Settings') %>
+<section class="panel">
+  <div class="panelhead">
+    <h2>Backups</h2>
+    <form method="post" action="/settings/backup">
+      <%= fields %><button class="button secondary">Create backup</button>
+    </form>
+  </div>
+  <div class="panelbody">
+    <p>Each save creates a full database backup. The app keeps the latest 30 automatic backups and all manual backups.</p>
+    <p>
+      Database on this Mac <code class="path"><%= h(File.join(@s.dir,'club.sqlite3')) %></code>
+    </p>
+    <p>
+      Download a copy to keep on an external drive. To restore it, stop the server and open <code>Restore.command</code> in the project folder.
+    </p>
+  </div>
+  <% unless backups.empty? %>
+    <details>
+      <summary>Available backups (<%= backups.size %>)</summary>
+      <div class="stack">
+        <% backups.each do |f| %>
+          <% t=Time.strptime(f[0,15]+' UTC','%Y%m%dT%H%M%S %Z').getlocal %>
+          <div>
+            <span><b><%= t.strftime('%d.%m.%Y · %H:%M:%S') %></b> · <%= copy_labels[File.basename(f,'.sqlite3').split('-').last] %></span><a download href="/backups/<%= h(f) %>">Download ↓</a>
+          </div>
+        <% end %>
+      </div>
+    </details>
+  <% end %>
+</section>
+<section class="panel">
+  <div class="panelhead">
+    <h2>Promotion criteria</h2>
+  </div>
+  <form method="post" action="/settings/rules" class="form">
+    <%= fields(rules['version']) %>
+    <p class="muted">The club tracks adult belts from white to black. After four stripes, the next target is a new belt. Both criteria must be met for a recommendation. The coach confirms the promotion.</p>
+    <p class="muted">Each attended session counts once. For each technique, the latest assessment in the current rank period counts if it is Independent or In sparring.</p>
+    <% [['stripe','Next stripe'],['belt','Next belt']].each do |key,title| %>
+      <fieldset>
+        <legend><%= title %></legend>
+        <div class="pair">
+          <% [['sessions','Attendance'],['skills','Distinct techniques']].each do |suffix,label| %>
+            <% k=key+'_'+suffix %>
+            <label>
+              <%= label %>
+              <input required type="number" name="<%= k %>" min="1" max="999" value="<%= h(val(k,rules[k])) %>">
+            </label>
+          <% end %>
+        </div>
+      </fieldset>
+    <% end %>
+    <div class="form-actions">
+      <button class="button primary">Save criteria</button>
+    </div>
+  </form>
+</section>
