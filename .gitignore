@@ -1,5 +1,21 @@
-.DS_Store
+# Personal data never goes into git. The live database, backups and accounts are kept in
+# ~/Library/Application Support/NU Grappling AMS, outside this folder; these rules also stop
+# a copy that ends up here by accident.
 *.sqlite3
 *.sqlite3-*
+*.db
+backups/
+damaged-*/
+access.json
 *.partial
 *.lock
+
+# Downloaded exports contain athletes' names.
+*.xlsx
+*.csv
+*.pdf
+
+# macOS and editors
+.DS_Store
+.claude/
+*.swp

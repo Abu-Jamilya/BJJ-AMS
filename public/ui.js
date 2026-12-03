@@ -28,3 +28,8 @@ if (eventPicker) {
   window.addEventListener('pageshow', showEventFields);
   showEventFields();
 }
+
+// "Print / PDF" buttons open the browser's print dialog (choose "Save as PDF" there).
+document.querySelectorAll('[data-print]').forEach(button => {
+  button.addEventListener('click', () => window.print());
+});

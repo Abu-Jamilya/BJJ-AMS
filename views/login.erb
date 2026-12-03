@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in · NU BJJ</title><link rel="icon" type="image/png" href="/favicon.png"><link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <main class="login-page">
+      <img class="login-logo" src="/logo.png" alt="Nazarbayev University BJJ" width="398" height="520">
+      <form method="post" action="/login" class="form panel">
+        <input type="hidden" name="csrf" value="<%= h(@csrf) %>">
+        <fieldset>
+          <legend>Sign in</legend>
+          <% if @error %>
+            <div role="alert" class="notice error"><%= h(@error) %></div>
+          <% end %>
+          <label>
+            Username
+            <input name="username" required autocomplete="username" autocapitalize="none" autofocus>
+          </label>
+          <label>
+            Password
+            <input type="password" name="password" required autocomplete="current-password">
+          </label>
+        </fieldset>
+        <div class="form-actions">
+          <button class="button primary">Sign in</button>
+        </div>
+      </form>
+      <p class="muted">Accounts are created by the head coach in Settings.</p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,36 @@
+<%
+  editing = @path.end_with?('/edit')
+  u = editing ? (@env[:access]&.user(@path.split('/')[3].to_i) || (raise Missing)) : {}
+  raise Missing if editing && u['role'] != 'user'
+%>
+<%= back('/settings', 'Settings') %>
+<%= heading(editing ? "Edit #{u['name']}" : 'New user', editing ? "Username: #{u['username']}" : 'For a coach or senior student who takes attendance') %>
+<form method="post" class="form panel">
+  <%= fields %>
+  <fieldset>
+    <div class="pair">
+      <label>Name
+        <input name="name" required maxlength="100" value="<%= h(val('name', u['name'])) %>" autofocus>
+      </label>
+      <% if editing %>
+        <label>Status
+          <select name="active"><%= options([['1','Active'],['0','Disabled (cannot sign in)']], val('active', u['active'] ? '1' : '0')) %></select>
+        </label>
+      <% else %>
+        <label>Username <small>3–30 letters, digits, . _ -</small>
+          <input name="username" required maxlength="30" autocomplete="off" value="<%= h(val('username')) %>" placeholder="e.g. arman">
+        </label>
+      <% end %>
+    </div>
+    <div class="pair">
+      <label><%= editing ? 'New password' : 'Password' %> <small><%= editing ? 'leave empty to keep the current one' : "at least #{Access::MIN_LENGTH} characters" %></small>
+        <input type="password" name="password" <%= 'required' unless editing %> minlength="<%= Access::MIN_LENGTH %>" maxlength="200" autocomplete="new-password">
+      </label>
+      <label>Repeat password
+        <input type="password" name="confirmation" <%= 'required' unless editing %> maxlength="200" autocomplete="new-password">
+      </label>
+    </div>
+    <small class="muted">Give the person their username and password in person. They can change the password under My account.</small>
+  </fieldset>
+  <div class="form-actions"><button class="button primary"><%= editing ? 'Save' : 'Create user' %></button><a href="/settings">Cancel</a></div>
+</form>

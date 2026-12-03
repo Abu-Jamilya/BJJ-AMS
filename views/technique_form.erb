@@ -1,22 +1,26 @@
-<%= back('/techniques','Technique library') %><%= heading('New technique') %>
+<%
+  editing = @path.end_with?('/edit')
+  t = editing ? pick('techniques') : {}
+%>
+<%= back('/techniques','Topics') %><%= heading(editing ? 'Edit topic' : 'New topic') %>
 <form method="post" class="form panel">
-  <%= fields %>
+  <%= fields(t['version']) %>
   <fieldset>
     <label>
-      Technique name
-      <input name="name" maxlength="120" required value="<%= h(val('name')) %>" autofocus>
+      Topic name
+      <input name="name" maxlength="120" required value="<%= h(val('name',t['name'])) %>" autofocus>
     </label>
     <label>
       Category
-      <input name="category" list="categories" required maxlength="80" placeholder="e.g. Control" value="<%= h(val('category')) %>">
+      <input name="category" list="categories" required maxlength="80" placeholder="e.g. Submissions" value="<%= h(val('category',t['category'])) %>">
       <datalist id="categories">
-        <% @s.rows('SELECT DISTINCT category FROM techniques ORDER BY category').each do |t| %>
-          <option value="<%= h(t['category']) %>"></option>
+        <% @store.categories.each do |category| %>
+          <option value="<%= h(category) %>"></option>
         <% end %>
       </datalist>
     </label>
   </fieldset>
   <div class="form-actions">
-    <button class="button primary">Add technique</button><a href="/techniques">Cancel</a>
+    <button class="button primary"><%= editing ? 'Save topic' : 'Add topic' %></button><a href="/techniques">Cancel</a>
   </div>
 </form>

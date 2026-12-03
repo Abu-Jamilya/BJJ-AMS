@@ -1,0 +1,19 @@
+<% me = @env[:user] || {} %>
+<%= heading('My account', @env[:remote] ? "#{me['name']} · #{me['username']} · #{me['role'] == 'admin' ? 'Administrator' : 'User'}" : 'This Mac') %>
+<% if @env[:remote] %>
+  <form method="post" action="/account/password" class="form panel">
+    <%= fields %>
+    <fieldset>
+      <legend>Change password</legend>
+      <label>Current password <input type="password" name="current" required autocomplete="current-password"></label>
+      <div class="pair">
+        <label>New password <input type="password" name="password" required minlength="<%= Access::MIN_LENGTH %>" maxlength="200" autocomplete="new-password"></label>
+        <label>Repeat new password <input type="password" name="confirmation" required maxlength="200" autocomplete="new-password"></label>
+      </div>
+      <small class="muted">After changing it, sign in again with the new password.</small>
+    </fieldset>
+    <div class="form-actions"><button class="button primary">Change password</button></div>
+  </form>
+<% else %>
+  <section class="panel"><div class="panelbody"><p>On this Mac you are the administrator and never need to sign in. Manage accounts in <a href="/settings">Settings</a>.</p></div></section>
+<% end %>

@@ -1,0 +1,38 @@
+<%
+  c = pick('competitions')
+  team = @store.entrant_details(c['id'])
+  divisions = @store.divisions(c['id'])
+  num = ->(v) { v.nil? ? '' : format('%g', v) }
+%>
+<%= back("/competitions/#{c['id']}", c['name']) %>
+<%= heading('Weigh-ins and divisions', c['name']) %>
+<form method="post" class="form panel">
+  <%= fields %>
+  <fieldset>
+    <p class="muted form-hint">The weigh-in weight is used instead of the profile weight for this competition. Athletes in a division that already has a bracket can't be moved until that bracket is cleared.</p>
+    <% if team.empty? %>
+      <p class="muted">No athletes are entered yet.</p>
+    <% end %>
+    <% team.each do |e| %>
+      <div class="entrant-row">
+        <div>
+          <b><%= h(e['name']) %></b>
+          <small class="muted"><%= h([e['age'] ? "#{e['age']} yrs" : 'age not set', e['gender'].empty? ? nil : e['gender'], BELTS[e['belt']], e['weight_kg'] ? "profile #{format('%g', e['weight_kg'])} kg" : nil].compact.join(' · ')) %></small>
+        </div>
+        <label>
+          Weigh-in (kg)
+          <input type="number" name="weigh_in_<%= e['id'] %>" min="1" max="300" step="0.1" inputmode="decimal" value="<%= h(val("weigh_in_#{e['id']}", num[e['weigh_in_kg']])) %>">
+        </label>
+        <label>
+          Division
+          <select name="division_<%= e['id'] %>">
+            <%= options([['','No division']] + divisions.map { |d| [d['id'], d['name']] }, val("division_#{e['id']}", e['division_id'])) %>
+          </select>
+        </label>
+      </div>
+    <% end %>
+  </fieldset>
+  <div class="form-actions">
+    <button class="button primary">Save</button><a href="/competitions/<%= c['id'] %>">Cancel</a>
+  </div>
+</form>

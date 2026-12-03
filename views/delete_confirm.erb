@@ -1,0 +1,23 @@
+<% info = delete_info %>
+<%= back(info[:back],'Back') %><%= heading(info[:title]) %>
+<form method="post" class="form panel">
+  <%= fields %>
+  <fieldset>
+    <p><strong><%= h(info[:name]) %></strong></p>
+    <% if info[:also] && !info[:also].empty? %>
+      <p>This also removes:</p>
+      <ul class="consequences">
+        <% info[:also].each do |label, n| %>
+          <li><%= n %> <%= h(label) %></li>
+        <% end %>
+      </ul>
+    <% end %>
+    <% if info[:detail] %>
+      <p class="muted"><%= h(info[:detail]) %></p>
+    <% end %>
+    <p class="callout">A backup is saved just before the deletion. You can restore it from Settings if you change your mind.</p>
+  </fieldset>
+  <div class="form-actions">
+    <button class="button danger"><%= h(info[:title]) %></button><a href="<%= h(info[:back]) %>">Cancel</a>
+  </div>
+</form>

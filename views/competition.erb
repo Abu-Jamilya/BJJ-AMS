@@ -1,23 +1,31 @@
 <%
   c=pick('competitions')
   id=c['id']
-  team=@s.rows('SELECT a.*,e.result FROM entries e JOIN athletes a ON a.id=e.athlete_id WHERE competition_id=? ORDER BY name',id)
+  team=@store.entrant_details(id)
+  divisions=@store.divisions(id)
+  division_names=divisions.to_h { |d| [d['id'], d['name']] }
+  unassigned=team.count { |e| e['division_id'].nil? && e['result']!='Withdrew' }
 %>
-<%= back('/competitions','All competitions') %><%= heading(c['name'],[date_label(c['event_on'],true),c['place']].reject(&:empty?).join(' · '),link("/competitions/#{id}/edit",'Edit entries','secondary')) %>
+<%= back('/competitions','All competitions') %><%= heading(c['name'],[date_label(c['event_on'],true),c['place']].reject(&:empty?).join(' · '),buttons(link("/competitions/#{id}/edit",'Edit entries','secondary'),delete_button("/competitions/#{id}/delete",'Delete competition'))) %>
 <section class="panel">
   <div class="panelhead">
     <h2>
       Entries and results <small><%= team.size %></small>
     </h2>
+    <% unless team.empty? %><a href="/competitions/<%= id %>/entrants">Weigh-ins and divisions ✎</a><% end %>
   </div>
   <% if team.empty? %>
-    <%= blank('No athletes entered yet') %>
+    <%= blank('No athletes entered yet', 'Use Edit entries to add athletes from the roster.') %>
   <% else %>
     <div class="table-wrap">
       <table>
         <thead>
           <tr>
             <th>Athlete</th>
+            <th>Age</th>
+            <th>Belt</th>
+            <th>Weight</th>
+            <th>Division</th>
             <th>Result</th>
           </tr>
         </thead>
@@ -25,13 +33,45 @@
           <% team.each do |a| %>
             <tr>
               <td><%= person(a) %></td>
-              <td>
-                <span class="tag"><%= h(a['result']) %></span>
-              </td>
+              <td><%= a['age'] || '—' %><%= h(a['gender'].empty? ? '' : " · #{a['gender'][0]}") %></td>
+              <td><%= badge(a['belt'],a['stripes']) %></td>
+              <td><%= a['weight'] ? "#{format('%g',a['weight'])} kg" : '—' %><%= ' <small class="muted">weigh-in</small>' if a['weigh_in_kg'] %></td>
+              <td><%= a['division_id'] ? %(<a href="/divisions/#{a['division_id']}">#{h(division_names[a['division_id']])}</a>) : '<span class="muted">—</span>' %></td>
+              <td><span class="tag <%= 'good' if %w[Gold Silver Bronze].include?(a['result']) %>"><%= h(a['result']) %></span></td>
             </tr>
           <% end %>
         </tbody>
       </table>
     </div>
+  <% end %>
+</section>
+<section class="panel">
+  <div class="panelhead">
+    <h2>Divisions and brackets <small><%= divisions.size %></small></h2>
+    <a href="/competitions/<%= id %>/divisions/new">Add division ＋</a>
+  </div>
+  <% if divisions.empty? %>
+    <%= blank('No divisions yet', 'Add divisions by format, gender, age, belt and weight, for example “No-Gi · Male · Blue/Purple · 70–76 kg”. Then draw a bracket for each.') %>
+  <% else %>
+    <div class="stack">
+      <% divisions.each do |d| %>
+        <%
+          status = if d['matches'].zero? then 'No bracket yet'
+                   elsif @store.matches(d['id']).last['winner_id'] then 'Finished'
+                   else 'Bracket in progress' end
+        %>
+        <div>
+          <span><a href="/divisions/<%= d['id'] %>"><b><%= h(d['name']) %></b></a><br><span class="muted"><%= amount(d['entrants'], %w[athlete athletes]) %> · <%= status %></span></span>
+          <span class="row-actions"><a href="/divisions/<%= d['id'] %>">Bracket</a><a href="/divisions/<%= d['id'] %>/edit">Edit</a><%= delete_button("/divisions/#{d['id']}/delete") %></span>
+        </div>
+      <% end %>
+    </div>
+    <% if unassigned > 0 %>
+      <form method="post" action="/competitions/<%= id %>/divisions/assign" class="form-actions">
+        <%= fields %>
+        <span class="muted"><%= amount(unassigned, %w[athlete athletes]) %> without a division.</span>
+        <button class="button secondary">Assign automatically</button>
+      </form>
+    <% end %>
   <% end %>
 </section>

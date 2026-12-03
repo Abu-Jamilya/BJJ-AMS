@@ -1,11 +1,26 @@
 <%
   s=pick('sessions')
   id=s['id']
-  team=@s.rows('SELECT a.* FROM athletes a JOIN attendance t ON t.athlete_id=a.id WHERE t.session_id=? ORDER BY name',id)
-  techniques=@s.rows('SELECT t.* FROM techniques t JOIN session_techniques st ON st.technique_id=t.id WHERE st.session_id=? ORDER BY name',id)
-  details = [s['club'], date_label(s['held_on'],true), s['kind'], "#{s['minutes']} min"].reject(&:empty?)
+  team=@store.session_athletes(id)
+  techniques=@store.session_technique_list(id)
+  details = [s['club'], date_label(s['held_on'],true), time_range(s), s['kind'], "#{s['minutes']} min", s['leader'].empty? ? '' : "Led by #{s['leader']}"].reject(&:empty?)
+  planned = s['held_on'] > @today.iso8601
+  series = s['series_id'] && @store.find('series', s['series_id'])
 %>
-<%= back('/sessions','All sessions') %><%= heading(s['title'],details.join(' · '),link("/sessions/#{id}/edit",'Edit','secondary')) %>
+<%= back('/sessions','All sessions') %><%= heading(s['title'],details.join(' · '),buttons(s['cancelled'] == 1 ? nil : link("/sessions/#{id}/edit",'Edit','secondary'), s['cancelled'] == 1 ? nil : %(<a class="danger-link" href="/sessions/#{id}/cancel">Cancel session</a>), delete_button("/sessions/#{id}/delete",'Delete session'))) %>
+<% if s['cancelled'] == 1 %>
+  <div class="notice cancelled-notice">
+    <b>Cancelled</b><%= h(s['cancel_reason'].empty? ? '' : " · #{s['cancel_reason']}") %> — this session doesn't count as held.
+    <form method="post" action="/sessions/<%= id %>/restore" class="inline-form"><%= fields %><button class="button secondary small">Restore session</button></form>
+  </div>
+<% end %>
+<% if planned || series || s['optional'].to_i == 1 %>
+  <p class="session-flags">
+    <% if planned %><span class="tag">Planned</span><% end %>
+    <% if s['optional'].to_i == 1 %><span class="tag free">Free to attend</span> <span class="muted">not counted in attendance percentages</span><% end %>
+    <% if series %><span class="tag">Repeats <%= h(weekday_names(series['weekdays'])) %></span><% if s['customized'] == 1 %> <span class="tag">Edited separately</span><% end %> <a href="/series/<%= series['id'] %>/edit">Edit repeating training</a><% end %>
+  </p>
+<% end %>
 <div class="two-panels">
   <section class="panel">
     <div class="panelhead">
@@ -14,7 +29,7 @@
       </h2>
     </div>
     <% if team.empty? %>
-      <%= blank('No attendance recorded yet') %>
+      <%= blank(planned ? 'Attendance can be marked on the day' : 'No attendance recorded yet') %>
     <% else %>
       <div class="stack">
         <% team.each do |a| %>
@@ -27,10 +42,10 @@
   </section>
   <section class="panel">
     <div class="panelhead">
-      <h2>Session techniques</h2>
+      <h2>Topics</h2>
     </div>
     <% if techniques.empty? %>
-      <%= blank('No techniques recorded yet') %>
+      <%= blank('No topics ticked') %>
     <% else %>
       <div class="stack">
         <% techniques.each do |t| %>
@@ -45,7 +60,7 @@
 <% unless s['notes'].empty? %>
   <section class="panel">
     <div class="panelhead">
-      <h2>Notes</h2>
+      <h2>What we worked on</h2>
     </div>
     <p class="notes"><%= h(s['notes']) %></p>
   </section>

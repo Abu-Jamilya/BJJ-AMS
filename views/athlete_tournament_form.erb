@@ -3,15 +3,10 @@
   profile = "/athletes/#{athlete['id']}"
   editing = @path.end_with?('/edit')
   if editing
-    event = @s.one('SELECT c.*,e.result FROM competitions c JOIN entries e ON e.competition_id=c.id WHERE c.id=? AND e.athlete_id=?',
-                   @path.split('/')[4].to_i,athlete['id'])
+    event = @store.athlete_entry(@path.split('/')[4].to_i,athlete['id'])
     raise Missing unless event
   else
-    available = @s.rows(<<~SQL,athlete['id'])
-      SELECT c.* FROM competitions c
-      WHERE NOT EXISTS (SELECT 1 FROM entries e WHERE e.competition_id=c.id AND e.athlete_id=?)
-      ORDER BY c.event_on DESC,c.name,c.id
-    SQL
+    available = @store.open_competitions(athlete['id'])
     selection = val('competition_id', available.empty? ? 'new' : '')
   end
 %>

@@ -1,0 +1,74 @@
+<%
+  term = query('term').match?(/\A\d+\z/) ? @store.find('terms', query('term').to_i) : nil
+  month = term ? Date.iso8601(term['starts_on']) : month_param
+  last = term ? Date.iso8601(term['ends_on']) : month.next_month - 1
+  period = term ? term['name'] : "#{MONTHS[month.month-1]} #{month.year}"
+  export_query = term ? "term=#{term['id']}" : "month=#{month.strftime('%Y-%m')}"
+  report = @store.attendance_report(month, last)
+  all_held = @store.held_sessions(month, last)
+  held = all_held.count { |s| s['optional'].to_i.zero? }
+  free_held = all_held.size - held
+  extra_visits = report.sum { |r| r[:extra] }
+  leaders = @store.leader_counts(month, last)
+  visits = report.sum { |r| r[:visits] }
+  rated = report.select { |r| r[:athlete]['active'] == 1 && r[:percent] }
+  average = rated.empty? ? nil : (rated.sum { |r| r[:percent] }.to_f / rated.size).round
+  key = ->(d) { d.strftime('%Y-%m') }
+%>
+<%= heading('Reports', 'Attendance and who led the trainings', buttons(link("/reports/year?year=#{month.year}", 'Year overview', 'secondary'), admin? ? link("/export/attendance.xlsx?#{export_query}", 'Excel ↓', 'secondary') : nil, %(<button type="button" class="button secondary" data-print>Print / PDF</button>))) %>
+<% term_list = @store.terms %>
+<% unless term_list.empty? %>
+  <div class="term-tabs"><span class="muted">Terms:</span><% term_list.first(6).each do |t| %><a class="<%= 'active' if term && term['id'] == t['id'] %>" href="/reports?term=<%= t['id'] %>"><%= h(t['name']) %></a><% end %><% if term %><a href="/reports">By month</a><% end %></div>
+<% end %>
+<% if term %>
+  <div class="month-nav report-nav"><h2><%= h(term['name']) %></h2><span class="muted"><%= date_label(term['starts_on'], true) %> – <%= date_label(term['ends_on'], true) %></span></div>
+<% else %>
+  <div class="month-nav report-nav">
+    <a class="button secondary" href="/reports?month=<%= key[month.prev_month] %>" aria-label="Previous month">‹</a>
+    <h2><%= MONTHS[month.month-1] %> <%= month.year %></h2>
+    <a class="button secondary" href="/reports?month=<%= key[month.next_month] %>" aria-label="Next month">›</a>
+  </div>
+<% end %>
+<div class="metrics">
+  <div class="metric"><span class="metric-label">Main sessions held</span><strong><%= held %></strong><small>plus <%= amount(free_held, %w[free\ session free\ sessions]) %></small></div>
+  <div class="metric"><span class="metric-label">Visits</span><strong><%= visits %></strong><small>at main sessions, plus <%= extra_visits %> at free ones</small></div>
+  <div class="metric"><span class="metric-label">Average attendance</span><strong><%= percent(average) %></strong><small>of sessions, active athletes</small></div>
+  <div class="metric"><span class="metric-label">Per session</span><strong><%= held.zero? ? '—' : format('%.1f', visits.to_f / held) %></strong><small>athletes on average</small></div>
+</div>
+<div class="report-sections">
+  <section class="panel">
+    <div class="panelhead"><h2>Attendance by athlete</h2></div>
+    <% if held.zero? && free_held.zero? %>
+      <%= blank('No sessions held this month', 'A session counts once its date has passed and attendance is recorded.') %>
+    <% else %>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Athlete</th><th>Main sessions</th><th>Attendance</th><th>Extra <small class="muted">free sessions</small></th><th>Excused</th></tr></thead>
+          <tbody>
+            <% report.each do |r| %>
+              <tr>
+                <td><%= person(r[:athlete]) %><%= ' <small class="muted">paused</small>' if r[:athlete]['active'] == 0 %></td>
+                <td class="digit"><%= r[:visits] %> / <%= r[:held] %></td>
+                <td><div class="percent-cell"><span class="bar"><i style="width:<%= r[:percent].to_i %>%"></i></span><b><%= percent(r[:percent]) %></b></div></td>
+                <td class="digit"><%= r[:extra].zero? ? '—' : "+#{r[:extra]}" %></td>
+                <td class="digit"><%= r[:excused].zero? ? '—' : r[:excused] %></td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% end %>
+  </section>
+  <section class="panel">
+    <div class="panelhead"><h2>Led by</h2></div>
+    <% if leaders.empty? %>
+      <%= blank('No leaders recorded', 'Fill in “Led by” on sessions to count who conducted each training.') %>
+    <% else %>
+      <div class="stack">
+        <% leaders.each do |l| %>
+          <div><b><%= h(l[:name]) %></b><span><%= amount(l[:sessions], %w[session sessions]) %> · <%= format('%g', (l[:minutes] / 60.0).round(1)) %> h</span></div>
+        <% end %>
+      </div>
+    <% end %>
+  </section>
+</div>

@@ -1,8 +1,8 @@
 <%
   a=pick('athletes')
   cancel="/athletes/#{a['id']}"
-  rank=@s.current_rank(a['id'])
-  p=@s.progress(a['id'],rank)
+  rank=@store.current_rank(a['id'])
+  p=@store.progress(a['id'],rank)
 %>
 <%= back(cancel,a['name']) %><%= heading('Confirm promotion',a['name']) %>
 <% if p %>
@@ -14,8 +14,13 @@
       <p>
         <%= badge(rank['belt'],rank['stripes']) %> <span class="muted">→</span> <%= badge(p[:belt],p[:stripes]) %>
       </p>
-      <p>Award date — <%= date_label(@today,true) %>. The next tracking period starts tomorrow.</p>
-      <p class="callout"><%= p[:ready] ? 'Both promotion criteria have been met.' : 'To promote early, record the reason below.' %></p>
+      <label>
+        Award date
+        <input type="date" name="awarded_on" required min="<%= h(rank['baseline']==1 ? rank['awarded_on'] : (Date.iso8601(rank['awarded_on'])+1).iso8601) %>" max="<%= @today %>" value="<%= h(val('awarded_on',@today)) %>">
+        <small>Use an earlier date if the stripe or belt was awarded in the past. The next tracking period starts the day after.</small>
+      </label>
+      <p class="callout"><%= p[:ready] ? "Ready: path #{p[:ready_path]} of the promotion rules is complete." : 'No path of the promotion rules is complete yet. To promote anyway, record the reason below.' %></p>
+      <%= promotion_checklist(p) %>
       <label>
         Coach comment <small><%= p[:ready] ? 'optional' : 'required' %></small>
         <textarea name="note" rows="3" maxlength="1000" <%= 'required' unless p[:ready] %>><%= h(val('note')) %></textarea>

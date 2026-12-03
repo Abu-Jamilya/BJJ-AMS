@@ -5,6 +5,7 @@
         <th>Session</th>
         <th>Date</th>
         <th>Format</th>
+        <th>Led by</th>
         <th>Attended</th>
       </tr>
     </thead>
@@ -14,10 +15,11 @@
           <td>
             <a href="/sessions/<%= s['id'] %>"><%= h(s['title']) %></a>
           </td>
-          <td><%= date_label(s['held_on'],true) %></td>
+          <td><%= date_label(s['held_on'],true) %><%= h(time_range(s).empty? ? '' : " · #{time_range(s)}") %></td>
           <td>
-            <span class="tag"><%= h(s['kind']) %></span>
+            <span class="tag"><%= h(s['kind']) %></span><%= free_tag(s) %><%= s['cancelled'] == 1 ? ' <span class="tag unpaid">Cancelled</span>' : '' %>
           </td>
+          <td><%= h(s['leader']) %></td>
           <td class="digit"><%= s['attendees'] %></td>
         </tr>
       <% end %>

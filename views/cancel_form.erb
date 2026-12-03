@@ -1,0 +1,24 @@
+<%
+  single = @path.start_with?('/sessions/')
+  s = single ? pick('sessions') : nil
+  cancel = single ? "/sessions/#{s['id']}" : '/schedule'
+%>
+<%= back(cancel, single ? 'Session' : 'Schedule') %>
+<%= heading(single ? 'Cancel session' : 'Cancel sessions in a period',
+            single ? "#{s['kind']} · #{date_label(s['held_on'], true)}#{time_range(s).empty? ? '' : " · #{time_range(s)}"}" : 'For holidays, exam weeks or when the gym is closed') %>
+<form method="post" class="form panel">
+  <%= fields %>
+  <fieldset>
+    <% unless single %>
+      <div class="pair">
+        <label>From <input type="date" name="starts_on" required value="<%= h(val('starts_on', @today.iso8601)) %>"></label>
+        <label>Until <small>inclusive</small> <input type="date" name="ends_on" required value="<%= h(val('ends_on', (@today + 6).iso8601)) %>"></label>
+      </div>
+    <% end %>
+    <label>Reason <small>optional, e.g. “Exam week”, “Gym closed”, “Coach away”</small>
+      <input name="reason" maxlength="200" value="<%= h(val('reason')) %>">
+    </label>
+    <p class="muted form-hint">Cancelled sessions stay in the schedule, crossed out, and never count as held, so they don't affect anyone's attendance percentage.<%= single ? ' You can restore it later.' : ' Sessions that already have attendance are left alone.' %></p>
+  </fieldset>
+  <div class="form-actions"><button class="button danger"><%= single ? 'Cancel session' : 'Cancel these sessions' %></button><a href="<%= cancel %>">Back</a></div>
+</form>

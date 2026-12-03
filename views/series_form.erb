@@ -1,0 +1,96 @@
+<%
+  editing = @path.end_with?('/edit')
+  r = editing ? pick('series') : {}
+  # A new repeating training can start from a session template (?template=ID).
+  template = !editing && query('template').match?(/\A\d+\z/) ? @store.find('session_templates', query('template').to_i) : nil
+  base = editing ? r : (template || {})
+  technique_ids = editing ? @store.series_technique_ids(r['id']) : (template ? @store.linked_ids('session_templates', 'technique_id', template['id']) : [])
+  days = selected('weekday', base.fetch('weekdays', '').to_s.split(','))
+  tech = selected('technique', technique_ids)
+  default_end = (@today >> 3).iso8601
+%>
+<%= back('/schedule', 'Schedule') %>
+<%= heading(editing ? 'Edit repeating training' : 'New repeating training', template ? "From template “#{template['name']}”" : nil) %>
+<form method="post" class="form panel">
+  <%= fields(editing ? r['version'] : nil) %>
+  <fieldset>
+    <legend>Training</legend>
+    <div class="pair">
+      <label>
+        Training name
+        <input name="title" required maxlength="120" value="<%= h(val('title', base.fetch('title', 'NU Grappling'))) %>">
+      </label>
+      <label>
+        Led by <small>coach or senior student</small>
+        <input name="leader" maxlength="100" list="leaders" autocomplete="off" value="<%= h(val('leader', base['leader'])) %>">
+        <datalist id="leaders"><% @store.leader_suggestions.each do |n| %><option value="<%= h(n) %>"></option><% end %></datalist>
+      </label>
+    </div>
+    <label>
+      Club <small>optional</small>
+      <input name="club" maxlength="120" value="<%= h(val('club', base.fetch('club', 'NU Grappling'))) %>" placeholder="e.g. NU Grappling">
+    </label>
+    <div class="triple">
+      <label>
+        Format
+        <select name="kind"><%= options(KINDS.map { |k| [k,k] }, val('kind', base['kind'])) %></select>
+      </label>
+      <label>
+        Start time <small>optional</small>
+        <input type="time" name="start_time" value="<%= h(val('start_time', base['start_time'])) %>">
+      </label>
+      <label>
+        Duration (minutes)
+        <input type="number" min="1" max="1440" required name="minutes" value="<%= h(val('minutes', base.fetch('minutes', 90))) %>">
+      </label>
+    </div>
+    <%= optional_field(base['optional']) %>
+  </fieldset>
+  <fieldset>
+    <legend>Repeats</legend>
+    <div class="weekday-picker" role="group" aria-label="Days of the week">
+      <% WEEKDAY_NAMES.each_with_index do |name, i| %>
+        <label class="check">
+          <input type="checkbox" name="weekday" value="<%= i + 1 %>" <%= 'checked' if days.include?((i + 1).to_s) %>><span><%= name %></span>
+        </label>
+      <% end %>
+    </div>
+    <div class="triple">
+      <label>
+        From
+        <input type="date" name="starts_on" required value="<%= h(val('starts_on', r.fetch('starts_on', @today.iso8601))) %>">
+      </label>
+      <label>
+        Until
+        <input type="date" name="ends_on" value="<%= h(val('ends_on', r.fetch('ends_on', default_end))) %>">
+      </label>
+      <label>
+        or number of sessions <small>optional</small>
+        <input type="number" name="count" min="1" max="400" inputmode="numeric" placeholder="e.g. 12" value="<%= h(val('count', '')) %>">
+      </label>
+    </div>
+    <small class="muted">Fill in “number of sessions” to stop after that many sessions; it sets the end date for you. Up to one year. Sessions are planned from today onwards; past dates are not filled in.</small>
+  </fieldset>
+  <fieldset>
+    <legend>Topics <small>optional</small></legend>
+    <div class="check-grid">
+      <% @store.techniques.each do |t| %>
+        <label class="check">
+          <input type="checkbox" name="technique" value="<%= t['id'] %>" <%= 'checked' if tech.include?(t['id'].to_s) %>><span><%= h(t['name']) %></span>
+        </label>
+      <% end %>
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>Notes <small>optional</small></legend>
+    <label><span class="sr">Notes</span><textarea rows="3" maxlength="4000" name="notes"><%= h(val('notes', base['notes'])) %></textarea></label>
+  </fieldset>
+  <% if editing %>
+    <% separate = @store.value('SELECT COUNT(*) FROM sessions WHERE series_id=? AND customized=1 AND held_on>=?', r['id'], @today.iso8601) %>
+    <p class="callout form-note">Saving updates the upcoming sessions of this training in place. Sessions that already happened, have attendance, or were edited separately<%= separate > 0 ? " (#{separate} upcoming)" : '' %> keep their own details. Sessions are only added for new dates and removed for dates the training no longer covers.</p>
+  <% end %>
+  <div class="form-actions">
+    <button class="button primary"><%= editing ? 'Save and update sessions' : 'Create sessions' %></button>
+    <a href="/schedule">Cancel</a>
+  </div>
+</form>

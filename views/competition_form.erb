@@ -3,7 +3,7 @@
   c=editing ? pick('competitions') : {}
   id=c['id']
   cancel=editing ? "/competitions/#{id}" : '/competitions'
-  entries=@s.rows('SELECT * FROM entries WHERE competition_id=?',id).to_h { |r| [r['athlete_id'].to_s,r['result']] }
+  entries=@store.competition_entries(id).to_h { |r| [r['id'].to_s,r['result']] }
   members=selected('athlete',entries.keys)
 %>
 <%= back(cancel,'Competitions') %><%= heading(editing ? 'Edit competition' : 'New competition') %>
@@ -29,7 +29,7 @@
   <fieldset>
     <legend>Entries and results</legend>
     <%
-      team=@s.roster
+      team=@store.roster
       if team.empty?
     %>
       <p class="muted">Add athletes to the roster to enter them in this competition.</p>

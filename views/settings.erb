@@ -1,7 +1,7 @@
 <%
-  rules=@s.one('SELECT * FROM rules')
-  backups=@s.backups
-  copy_labels = {'auto'=>'Automatic', 'manual'=>'Manual', 'safety'=>'Before restore', 'upgrade'=>'Before upgrade'}
+  rules=@store.rules
+  backups=@store.backups
+  copy_labels = {'auto'=>'Automatic', 'manual'=>'Manual', 'safety'=>'Before restore', 'upgrade'=>'Before upgrade', 'delete'=>'Before deletion'}
 %>
 <%= heading('Settings') %>
 <section class="panel">
@@ -12,9 +12,9 @@
     </form>
   </div>
   <div class="panelbody">
-    <p>Each save creates a full database backup. The app keeps the latest 30 automatic backups and all manual backups.</p>
+    <p>Each save creates a full database backup. The app keeps the latest 30 automatic backups, plus the last one of each day for 30 days and of each week for 26 weeks. Manual backups and copies made before a deletion, restore, or upgrade are always kept.</p>
     <p>
-      Database on this Mac <code class="path"><%= h(File.join(@s.dir,'club.sqlite3')) %></code>
+      Database on this Mac <code class="path"><%= h(File.join(@store.dir,'club.sqlite3')) %></code>
     </p>
     <p>
       Download a copy to keep on an external drive. To restore it, stop the server and open <code>Restore.command</code> in the project folder.
@@ -25,9 +25,9 @@
       <summary>Available backups (<%= backups.size %>)</summary>
       <div class="stack">
         <% backups.each do |f| %>
-          <% t=Time.strptime(f[0,15]+' UTC','%Y%m%dT%H%M%S %Z').getlocal %>
+          <% t=Store.backup_time(f) %>
           <div>
-            <span><b><%= t.strftime('%d.%m.%Y · %H:%M:%S') %></b> · <%= copy_labels[File.basename(f,'.sqlite3').split('-').last] %></span><a download href="/backups/<%= h(f) %>">Download ↓</a>
+            <span><b><%= t.strftime('%d.%m.%Y · %H:%M:%S') %></b> · <%= copy_labels[File.basename(f,'.sqlite3').split('-').last] %></span><% unless @env[:remote] %><a download href="/backups/<%= h(f) %>">Download ↓</a><% end %>
           </div>
         <% end %>
       </div>
@@ -36,28 +36,92 @@
 </section>
 <section class="panel">
   <div class="panelhead">
-    <h2>Promotion criteria</h2>
+    <h2>Accounts and phone access</h2>
+    <span class="tag <%= 'good' if @env[:network] %>"><%= @env[:network] ? 'Shared on network' : 'This Mac only' %></span>
   </div>
-  <form method="post" action="/settings/rules" class="form">
-    <%= fields(rules['version']) %>
-    <p class="muted">The club tracks adult belts from white to black. After four stripes, the next target is a new belt. Both criteria must be met for a recommendation. The coach confirms the promotion.</p>
-    <p class="muted">Each attended session counts once. For each technique, the latest assessment in the current rank period counts if it is Independent or In sparring.</p>
-    <% [['stripe','Next stripe'],['belt','Next belt']].each do |key,title| %>
-      <fieldset>
-        <legend><%= title %></legend>
-        <div class="pair">
-          <% [['sessions','Attendance'],['skills','Distinct techniques']].each do |suffix,label| %>
-            <% k=key+'_'+suffix %>
-            <label>
-              <%= label %>
-              <input required type="number" name="<%= k %>" min="1" max="999" value="<%= h(val(k,rules[k])) %>">
-            </label>
-          <% end %>
-        </div>
-      </fieldset>
+  <div class="panelbody">
+    <p>The <b>administrator</b> (you) can do everything. <b>Users</b> (other coaches, senior students) can log sessions, mark attendance and excused absences, and manage athletes and competitions. Only the administrator can delete records, award promotions, change settings, see student fund payments, download exports or backups, and manage accounts. This Mac always counts as the administrator.</p>
+    <% if @env[:network] %>
+      <p>On a phone, open:</p>
+      <ul class="consequences"><% @env[:urls].each do |url| %><li><code><%= h(url) %></code></li><% end %></ul>
+    <% elsif @env[:password_set] %>
+      <p>To let phones and other computers sign in, stop the server and start it with <code>Start for phones.command</code>.</p>
+    <% else %>
+      <p>First create the administrator account below. Then start the app with <code>Start for phones.command</code>.</p>
+    <% end %>
+    <p class="callout">The Wi-Fi connection is not encrypted. Use phone access only on a network you trust (not public Wi-Fi), and use passwords that aren't used anywhere else.</p>
+  </div>
+  <% admin_account = @env[:access]&.admin %>
+  <form method="post" action="/settings/access" class="form">
+    <%= fields %>
+    <fieldset>
+      <legend><%= admin_account ? 'Administrator account' : 'Create the administrator account' %></legend>
+      <div class="triple">
+        <label>Username
+          <input name="username" required maxlength="30" autocomplete="username" value="<%= h(val('username', admin_account ? admin_account['username'] : 'admin')) %>">
+        </label>
+        <label>New password
+          <input type="password" name="password" required minlength="<%= Access::MIN_LENGTH %>" maxlength="200" autocomplete="new-password">
+        </label>
+        <label>Repeat password
+          <input type="password" name="confirmation" required minlength="<%= Access::MIN_LENGTH %>" maxlength="200" autocomplete="new-password">
+        </label>
+      </div>
+      <small class="muted">At least <%= Access::MIN_LENGTH %> characters. Saving signs everyone out.</small>
+    </fieldset>
+    <div class="form-actions"><button class="button primary">Save administrator</button></div>
+  </form>
+  <% if admin_account %>
+    <div class="panelhead"><h2>Users <small><%= @env[:access].users.count { |u| u['role'] == 'user' } %></small></h2><a href="/settings/users/new">Add user ＋</a></div>
+    <% list = @env[:access].users.select { |u| u['role'] == 'user' } %>
+    <% if list.empty? %>
+      <%= blank('No users yet', 'Add an account for each coach or senior student who takes attendance.') %>
+    <% else %>
+      <div class="stack users-list">
+        <% list.each do |u| %>
+          <div>
+            <span><b><%= h(u['name']) %></b> <span class="muted">· <%= h(u['username']) %></span><%= ' <span class="tag">Disabled</span>' unless u['active'] %></span>
+            <span class="row-actions"><a href="/settings/users/<%= u['id'] %>/edit">Edit</a><%= delete_button("/settings/users/#{u['id']}/delete") %></span>
+          </div>
+        <% end %>
+      </div>
     <% end %>
     <div class="form-actions">
-      <button class="button primary">Save criteria</button>
+      <form method="post" action="/settings/access/sign-out"><%= fields %><button class="button secondary">Sign everyone out</button></form>
+      <form method="post" action="/settings/access/remove"><%= fields %><button class="button danger">Delete all accounts</button></form>
     </div>
+  <% end %>
+</section>
+<section class="panel">
+  <div class="panelhead"><h2>Terms and alerts</h2><a href="/terms">Terms ↗</a></div>
+  <div class="panelbody">
+    <% terms = @store.terms; current = @store.term_on %>
+    <p><%= terms.empty? ? 'No terms yet. Add them under Terms to get term reports and student fund tracking.' : "#{amount(terms.size, %w[term terms])}. Current: #{current ? current['name'] : 'none (between terms)'}." %></p>
+  </div>
+  <form method="post" action="/settings/alerts" class="form">
+    <%= fields(@store.rules['version']) %>
+    <fieldset>
+      <label>Show athletes in “Haven’t trained recently” after this many days without training
+        <input type="number" name="inactive_days" min="1" max="365" required value="<%= h(val('inactive_days', @store.rules['inactive_days'])) %>">
+      </label>
+    </fieldset>
+    <div class="form-actions"><button class="button primary">Save</button></div>
   </form>
+</section>
+<section class="panel">
+  <div class="panelhead">
+    <h2>Promotion rules</h2>
+  </div>
+<div class="panelbody">
+  <p class="muted">An athlete shows as “Ready for review” when any path below is complete. Bonus points from free sessions and competitions are shown as a plus. The coach confirms every promotion.</p>
+  <% [['stripe','Next stripe'],['belt','Next belt']].each do |target, title| %>
+    <p><b><%= title %>:</b></p>
+    <ul class="rule-summary">
+      <% rule_lines(target).each_with_index do |line, i| %>
+        <li><%= i > 0 ? '<b>OR</b> ' : '' %><%= h(line) %></li>
+      <% end %>
+    </ul>
+  <% end %>
+  <%= link('/settings/rules', 'Edit promotion rules', 'secondary') %>
+</div>
 </section>

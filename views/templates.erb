@@ -1,9 +1,6 @@
 <%
-  templates = @s.rows('SELECT * FROM session_templates ORDER BY name COLLATE NOCASE, id')
-  athletes = @s.rows(<<~SQL).group_by { |row| row['template_id'] }
-    SELECT t.template_id, a.name FROM template_athletes t
-    JOIN athletes a ON a.id=t.athlete_id ORDER BY a.name, a.id
-  SQL
+  templates = @store.templates
+  athletes = @store.template_athlete_names
 %>
 <%= heading('Session templates', nil, link('/templates/new','＋ New template')) %>
 <div class="template-grid">
@@ -11,18 +8,18 @@
     <article class="panel template-card">
       <div class="panelbody">
         <div class="template-meta">
-          <span class="tag"><%= h(t['kind']) %></span>
-          <span><%= t['minutes'] %> min</span>
+          <span class="tag"><%= h(t['kind']) %></span><%= free_tag(t) %>
+          <span><%= h([weekday_names(t['weekdays']), time_range(t).empty? ? "#{t['minutes']} min" : time_range(t)].reject(&:empty?).join(' · ')) %></span>
         </div>
         <h2><%= h(t['name']) %></h2>
-        <p><%= h([t['club'], t['title']].reject(&:empty?).join(' · ')) %></p>
+        <p><%= h([t['title'], t['leader'].empty? ? '' : "Led by #{t['leader']}"].reject(&:empty?).join(' · ')) %></p>
         <% if athletes.key?(t['id']) %>
-          <p class="muted"><%= h(athletes[t['id']].map { |a| a['name'] }.join(', ')) %></p>
+          <p class="muted"><%= h(athletes[t['id']].join(', ')) %></p>
         <% end %>
       </div>
       <div class="form-actions">
         <%= link("/templates/#{t['id']}/use",'Log session') %>
-        <a href="/templates/<%= t['id'] %>/edit">Edit</a>
+        <a href="/series/new?template=<%= t['id'] %>">Repeat weekly</a><a href="/templates/<%= t['id'] %>/edit">Edit</a><%= delete_button("/templates/#{t['id']}/delete") %>
       </div>
     </article>
   <% end %>

@@ -1,0 +1,31 @@
+<% pr = @checklist %>
+<div class="rule-check">
+  <% pr[:paths].each_with_index do |path, i| %>
+    <% if i > 0 %><div class="rule-or small" aria-hidden="true">OR</div><% end %>
+    <div class="path-check <%= 'met' if path[:met] %>">
+      <span class="path-title">Path <%= i + 1 %><%= ' · complete ✓' if path[:met] %></span>
+      <% path[:checks].each do |c| %>
+        <% goal = c[:goal].to_f; actual = c[:actual] %>
+        <div class="check-line <%= c[:met] ? 'met' : 'unmet' %>">
+          <div class="progress-title">
+            <span><%= c[:met] ? '✓' : '○' %> <%= h(c[:label]) %></span>
+            <b><%= actual.nil? ? '—' : "#{format('%g', actual)}#{c[:unit]}" %> / <%= format('%g', goal) %><%= c[:unit] %></b>
+          </div>
+          <progress aria-label="<%= h(c[:label]) %>" value="<%= actual.nil? ? 0 : [actual.to_f, goal].min %>" max="<%= goal.zero? ? 1 : goal %>"></progress>
+          <% if c[:metric] == 'main_pct' %>
+            <small class="muted"><%= pr[:metrics]['main_sessions'] %> of <%= pr[:metrics]['main_held'] %> main sessions held since <%= date_label(pr[:since], true) %></small>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</div>
+<div class="bonus-box">
+  <span class="path-title">Plus · <%= format('%g', pr[:bonus]) %> bonus points</span>
+  <% parts = pr[:metrics]['bonus_parts'] %>
+  <% if parts.empty? %>
+    <small class="muted">No free sessions or competitions yet in this period.</small>
+  <% else %>
+    <small class="muted"><%= h(parts.map { |name, (n, pts)| "#{n} #{name} (+#{format('%g', n * pts)})" }.join(' · ')) %></small>
+  <% end %>
+</div>

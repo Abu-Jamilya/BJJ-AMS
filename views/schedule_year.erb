@@ -1,0 +1,31 @@
+<%
+  year = query('year').match?(/\A\d{4}\z/) ? query('year').to_i.clamp(1900, 2199) : @today.year
+  by_day = @store.sessions_by_day(Date.new(year, 1, 1), Date.new(year, 12, 31))
+%>
+<%= back('/schedule', 'Month view') %>
+<%= heading("#{year} schedule", "#{amount(by_day.values.sum(&:size), %w[session sessions])} planned or held this year", buttons(link('/series/new', '＋ Repeating training'))) %>
+<div class="year-nav">
+  <a class="button secondary" href="/schedule/year?year=<%= year - 1 %>">‹ <%= year - 1 %></a>
+  <% unless year == @today.year %><a href="/schedule/year">This year</a><% end %>
+  <a class="button secondary" href="/schedule/year?year=<%= year + 1 %>"><%= year + 1 %> ›</a>
+</div>
+<div class="year-grid">
+  <% (1..12).each do |m| %>
+    <%
+      first = Date.new(year, m, 1)
+      last = first.next_month - 1
+      count = (first..last).sum { |d| by_day.fetch(d.iso8601, []).size }
+    %>
+    <a class="panel mini-month <%= 'current' if year == @today.year && m == @today.month %>" href="/schedule?month=<%= first.strftime('%Y-%m') %>">
+      <span class="mini-head"><b><%= MONTHS[m-1] %></b><small><%= amount(count, %w[session sessions]) %></small></span>
+      <span class="mini-grid" aria-hidden="true">
+        <% WEEKDAY_NAMES.each do |d| %><i class="mini-wd"><%= d[0] %></i><% end %>
+        <% (first.cwday - 1).times do %><i></i><% end %>
+        <% (first..last).each do |d| %>
+          <% n = by_day.fetch(d.iso8601, []).size %>
+          <i class="<%= 'has' if n > 0 %> <%= 'past' if n > 0 && d < @today %> <%= 'today' if d == @today %>"><%= d.day %></i>
+        <% end %>
+      </span>
+    </a>
+  <% end %>
+</div>

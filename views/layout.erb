@@ -2,21 +2,29 @@
 <html lang="en">
   <head>
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><%= h(@title) %> · NU Grappling</title><link rel="stylesheet" href="/style.css"><script src="/ui.js" defer></script>
+    <title><%= h(@title) %> · NU BJJ</title><link rel="icon" type="image/png" href="/favicon.png"><link rel="stylesheet" href="/style.css"><script src="/ui.js" defer></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <div class="app">
       <aside class="rail">
-        <a class="brand" href="/" aria-label="NU Grappling home"><span class="brandmark" aria-hidden="true">NU</span><span><strong>GRAPPLING</strong><small>ATHLETE MANAGEMENT</small></span></a>
+        <a class="brand" href="/" aria-label="NU BJJ home"><img class="brand-logo" src="/logo-mark.png" alt="" width="200" height="171"><span><strong>NU BJJ</strong><small>ATHLETE MANAGEMENT</small></span></a>
         <nav aria-label="Main navigation">
           <% NAV.each do |url, name, icon| %>
+            <% next if %w[/settings /fund].include?(url) && !admin? %>
             <a href="<%= url %>" class="nav <%= 'active' if url==@section[0] %>" <%= 'aria-current="page"' if url==@section[0] %>><span aria-hidden="true" class="icon i-<%= icon %>"></span><%= name %></a>
           <% end %>
         </nav>
-        <div class="railfoot">
-          <span class="status-dot"></span> Local database <span class="mono">SQLite</span>
-        </div>
+        <% if @env[:remote] %>
+          <form method="post" action="/logout" class="railfoot signout">
+            <a class="account-link" href="/account"><%= h(@env[:user]['name']) %> <small><%= @env[:admin] ? 'Administrator' : 'User' %></small></a>
+            <input type="hidden" name="csrf" value="<%= h(@csrf) %>"><button class="button secondary">Sign out</button>
+          </form>
+        <% else %>
+          <div class="railfoot">
+            <span class="status-dot"></span> <%= @env[:network] ? 'Shared on network' : 'Local database' %> <span class="mono">SQLite</span>
+          </div>
+        <% end %>
       </aside>
       <main id="main">
         <div class="topline">

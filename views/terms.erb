@@ -1,0 +1,23 @@
+<% list = @store.terms; current = @store.term_on %>
+<%= back('/settings', 'Settings') %>
+<%= heading('Terms', 'University terms, used for term attendance reports and the student fund', link('/terms/new', '＋ Add term')) %>
+<section class="panel">
+  <% if list.empty? %>
+    <%= blank('No terms yet', 'Add each term with its first and last day.') %>
+  <% else %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Term</th><th>Dates</th><th><span class="sr">Actions</span></th></tr></thead>
+        <tbody>
+          <% list.each do |t| %>
+            <tr>
+              <td><b><%= h(t['name']) %></b><%= ' <span class="tag good">Current</span>' if current && current['id'] == t['id'] %></td>
+              <td><%= date_label(t['starts_on'], true) %> – <%= date_label(t['ends_on'], true) %></td>
+              <td class="row-actions"><a href="/fund?term=<%= t['id'] %>">Student fund</a><a href="/reports?term=<%= t['id'] %>">Attendance</a><a href="/terms/<%= t['id'] %>/edit">Edit</a><%= delete_button("/terms/#{t['id']}/delete") %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>

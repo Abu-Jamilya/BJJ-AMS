@@ -1,0 +1,46 @@
+<%
+  terms = @store.terms
+  term = (query('term').match?(/\A\d+\z/) && @store.find('terms', query('term').to_i)) || @store.term_on
+  # No term covers today yet: show the one that will be created on the first click.
+  auto = term.nil?
+  name, from, to = auto ? Store.automatic_term : [term['name'], term['starts_on'], term['ends_on']]
+  key = auto ? 'current' : term['id']
+  rows = @store.fund_overview(auto ? nil : term['id'])
+  paid = rows.count { |r| r['paid_on'] }
+%>
+<%= heading('Student fund', "#{name} · #{date_label(from, true)} – #{date_label(to, true)}",
+            buttons(auto ? nil : link("/export/fund.xlsx?term=#{term['id']}", 'Excel ↓', 'secondary'))) %>
+<% unless terms.empty? %>
+  <div class="term-tabs"><% terms.first(6).each do |t| %><a class="<%= 'active' if !auto && t['id'] == term['id'] %>" href="/fund?term=<%= t['id'] %>"><%= h(t['name']) %></a><% end %></div>
+<% end %>
+<section class="panel">
+  <div class="panelhead">
+    <h2>Paid <small><%= paid %> of <%= rows.size %></small></h2>
+    <% unless rows.empty? %><input class="search" type="search" aria-label="Search names" placeholder="Search names…" data-filter="fund-list"><% end %>
+  </div>
+  <% if rows.empty? %>
+    <%= blank('No active athletes', 'Add athletes to the roster to track the student fund.') %>
+  <% else %>
+    <div class="table-wrap">
+      <table id="fund-list" class="fund-table">
+        <tbody>
+          <% rows.each do |r| %>
+            <tr>
+              <td><%= person(r) %></td>
+              <td class="fund-toggle">
+                <form method="post" action="/athletes/<%= r['id'] %>/fund/<%= key %>/toggle">
+                  <%= fields %>
+                  <button class="fund-switch <%= r['paid_on'] ? 'paid' : '' %>" aria-pressed="<%= r['paid_on'] ? 'true' : 'false' %>"
+                          aria-label="<%= h(r['name']) %>: <%= r['paid_on'] ? 'paid, click to mark not paid' : 'not paid, click to mark paid' %>">
+                    <%= r['paid_on'] ? '✓ Paid' : 'Not paid' %>
+                  </button>
+                </form>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <p class="no-match" hidden>No matches.</p>
+  <% end %>
+</section>

@@ -1,0 +1,59 @@
+<%
+  rules = @store.rules
+  saved = @store.promotion_rules
+  num = ->(v) { v.nil? ? '' : format('%g', v) }
+  metric_options = [['', '— no condition —']] + METRICS.map { |k, m| [k, m[:label]] }
+%>
+<%= back('/settings', 'Settings') %>
+<%= heading('Promotion rules', 'When an athlete shows as “Ready for review”. The coach still confirms every promotion.') %>
+<form method="post" action="/settings/rules" class="form panel rules-form">
+  <%= fields(rules['version']) %>
+  <fieldset>
+    <legend>How it works</legend>
+    <ul class="rules-help">
+      <li>Everything is counted since the athlete's last promotion (or their tracking start date).</li>
+      <li>An athlete is ready when <b>any one path</b> is complete: paths are joined with <b>OR</b>.</li>
+      <li>A path is complete when <b>all</b> of its conditions are met: conditions are joined with <b>AND</b>.</li>
+      <li>Leave a row on “no condition” to skip it, and leave a whole path empty if you don't need it.</li>
+    </ul>
+  </fieldset>
+  <% [['stripe', 'Next stripe'], ['belt', 'Next belt (after the 4th stripe)']].each do |target, title| %>
+    <fieldset>
+      <legend><%= title %></legend>
+      <div class="rule-paths">
+        <% (1..Actions::RULE_PATHS).each do |path| %>
+          <% existing = saved[target][path - 1] || [] %>
+          <% if path > 1 %><div class="rule-or" aria-hidden="true">OR</div><% end %>
+          <div class="rule-path">
+            <span class="field-label">Path <%= path %></span>
+            <% (1..Actions::RULE_ROWS).each do |row| %>
+              <% c = existing[row - 1] || {}; key = "rule_#{target}_#{path}_#{row}" %>
+              <% if row > 1 %><span class="rule-and" aria-hidden="true">AND</span><% end %>
+              <div class="rule-row">
+                <select name="<%= key %>_metric" aria-label="Path <%= path %>, condition <%= row %>">
+                  <%= options(metric_options, val("#{key}_metric", c['metric'])) %>
+                </select>
+                <span class="muted">at least</span>
+                <input type="number" name="<%= key %>_value" min="0" max="9999" step="0.1" inputmode="decimal" aria-label="Minimum" value="<%= h(val("#{key}_value", num[c['value']])) %>">
+              </div>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+    </fieldset>
+  <% end %>
+  <fieldset>
+    <legend>Bonus points <small>a plus, shown on every profile</small></legend>
+    <p class="muted form-hint">Extra effort counts as bonus points. They never stop anyone from being ready. To let them count, add “Bonus points” as a condition in a path, for example Path 2: “Main-session attendance at least 50” AND “Bonus points at least 15”.</p>
+    <div class="bonus-grid">
+      <% [['bonus_free','Each free session attended'],['bonus_competition','Each competition entered'],['bonus_gold','Each gold medal (extra)'],['bonus_silver','Each silver medal (extra)'],['bonus_bronze','Each bronze medal (extra)']].each do |k, label| %>
+        <label><%= label %>
+          <input type="number" name="<%= k %>" min="0" max="100" step="0.1" required value="<%= h(val(k, num[rules[k]])) %>">
+        </label>
+      <% end %>
+    </div>
+  </fieldset>
+  <div class="form-actions">
+    <button class="button primary">Save rules</button><a href="/settings">Cancel</a>
+  </div>
+</form>

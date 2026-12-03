@@ -1,0 +1,45 @@
+<%
+  editing = @path.end_with?('/edit')
+  d = editing ? pick('divisions') : {}
+  c = @store.find('competitions', editing ? d['competition_id'] : @path.split('/')[2].to_i) || (raise Missing)
+  belts = selected('belt', d.fetch('belts', '').to_s.split(','))
+  num = ->(v) { v.nil? ? '' : (v.is_a?(Float) ? format('%g', v) : v.to_s) }
+%>
+<%= back("/competitions/#{c['id']}", c['name']) %>
+<%= heading(editing ? 'Edit division' : 'New division', c['name']) %>
+<form method="post" class="form panel">
+  <%= fields(editing ? d['version'] : nil) %>
+  <fieldset>
+    <legend>Who competes in it</legend>
+    <p class="muted form-hint">Leave a limit empty for “any”. Ages are counted on the competition day.</p>
+    <div class="pair">
+      <label>
+        Format
+        <select name="format"><%= options([['','Any']]+FORMATS.map { |f| [f,f] }, val('format', d['format'])) %></select>
+      </label>
+      <label>
+        Gender
+        <select name="gender"><%= options([['','Any']]+GENDERS.map { |g| [g,g] }, val('gender', d['gender'])) %></select>
+      </label>
+    </div>
+    <div class="quad">
+      <label>Age from <input type="number" name="age_min" min="3" max="99" value="<%= h(val('age_min', num[d['age_min']])) %>"></label>
+      <label>Age to <input type="number" name="age_max" min="3" max="99" value="<%= h(val('age_max', num[d['age_max']])) %>"></label>
+      <label>Weight from (kg) <input type="number" name="weight_min" min="1" max="300" step="0.1" inputmode="decimal" value="<%= h(val('weight_min', num[d['weight_min']])) %>"></label>
+      <label>Weight up to (kg) <input type="number" name="weight_max" min="1" max="300" step="0.1" inputmode="decimal" value="<%= h(val('weight_max', num[d['weight_max']])) %>"></label>
+    </div>
+    <span class="field-label">Belts <small class="muted">none ticked = any belt</small></span>
+    <div class="weekday-picker belt-picker">
+      <% BELTS.each do |key, label| %>
+        <label class="check"><input type="checkbox" name="belt" value="<%= key %>" <%= 'checked' if belts.include?(key) %>><span><i class="belt-chip <%= key %>"></i><%= label %></span></label>
+      <% end %>
+    </div>
+    <label>
+      Division name <small>optional, made from the limits if empty</small>
+      <input name="name" maxlength="120" value="<%= h(val('name', editing ? d['name'] : '')) %>" placeholder="e.g. Adult · Male · Blue · 70–76 kg">
+    </label>
+  </fieldset>
+  <div class="form-actions">
+    <button class="button primary">Save division</button><a href="/competitions/<%= c['id'] %>">Cancel</a>
+  </div>
+</form>

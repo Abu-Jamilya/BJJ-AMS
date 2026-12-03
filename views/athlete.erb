@@ -1,15 +1,17 @@
 <%
   a=pick('athletes')
   id=a['id']
-  rank=@s.current_rank(id)
-  progress=@s.progress(id,rank)
-  history=@s.rows('SELECT * FROM ranks WHERE athlete_id=? ORDER BY id DESC',id)
-  sessions=@s.rows('SELECT s.* FROM attendance t JOIN sessions s ON s.id=t.session_id WHERE t.athlete_id=? ORDER BY held_on DESC,s.id DESC',id)
-  assessments=@s.assessments(id)
-  exposure=@s.rows('SELECT t.id,t.name,COUNT(*) visits FROM attendance a JOIN session_techniques st ON st.session_id=a.session_id JOIN techniques t ON t.id=st.technique_id WHERE a.athlete_id=? GROUP BY t.id ORDER BY t.name',id)
-  tournaments=@s.rows('SELECT c.*,e.result FROM entries e JOIN competitions c ON c.id=e.competition_id WHERE e.athlete_id=? ORDER BY event_on DESC,c.id DESC',id)
+  rank=@store.current_rank(id)
+  progress=@store.progress(id,rank)
+  excusals=@store.excusals(id)
+  excused_now=@store.excused_on(id)
+  history=@store.rank_history(id)
+  sessions=@store.athlete_sessions(id)
+  exposure=@store.technique_exposure(id)
+  tournaments=@store.athlete_tournaments(id)
+  measurements=@store.measurements(id)
 %>
-<%= back('/athletes','Team roster') %><%= heading(a['name'],[a['club'],a['team_group'],a['active']==1 ? 'Active' : 'Paused'].reject(&:empty?).join(' · '),link("/athletes/#{id}/edit",'Edit','secondary')) %>
+<%= back('/athletes','Team roster') %><%= heading(a['name'],[a['club'],a['team_group'],a['gender'],(age=Store.age(a['birth_date'],@today)) ? "#{age} years" : '',a['active']==1 ? 'Active' : 'Paused'].reject(&:empty?).join(' · '),buttons(link("/athletes/#{id}/edit",'Edit','secondary'),delete_button("/athletes/#{id}/delete",'Delete athlete'))) %>
 <section class="rank-card">
   <div>
     <small>CURRENT RANK</small>
@@ -26,6 +28,19 @@
   <div><dt>Weight</dt><dd><%= a['weight_kg'] ? "#{format('%g',a['weight_kg'])} kg" : 'Not recorded' %></dd></div>
   <div><dt>Height</dt><dd><%= a['height_cm'] ? "#{format('%g',a['height_cm'])} cm" : 'Not recorded' %></dd></div>
 </dl>
+<% unless measurements.empty? %>
+  <details class="panel measurement-history">
+    <summary>Measurement history (<%= measurements.size %>)</summary>
+    <div class="stack">
+      <% measurements.each do |m| %>
+        <div>
+          <span><b><%= date_label(m['measured_on'],true) %></b> · <%= h([m['weight_kg'] && "#{format('%g',m['weight_kg'])} kg", m['height_cm'] && "#{format('%g',m['height_cm'])} cm"].compact.join(' · ')) %></span>
+          <%= delete_button("/measurements/#{m['id']}/delete") %>
+        </div>
+      <% end %>
+    </div>
+  </details>
+<% end %>
 <% if progress %>
   <section class="panel">
     <div class="panelhead">
@@ -36,51 +51,46 @@
       <div class="target">
         <%= badge(progress[:belt],progress[:stripes]) %><span class="muted">Tracking since <%= date_label(progress[:since],true) %></span>
       </div>
-      <div class="pair progress-pair">
-        <% [['Attendance',progress[:visits],progress[:goal_visits]],['Independent techniques',progress[:skills],progress[:goal_skills]]].each do |label,n,goal| %>
-          <div>
-            <div class="progress-title">
-              <span><%= label %></span><b><%= n %> / <%= goal %></b>
-            </div>
-            <progress aria-label="<%= label %>" value="<%= [goal,n].min %>" max="<%= goal %>"></progress>
-          </div>
-        <% end %>
-      </div>
-      <% if rank['baseline']==1 || rank['awarded_on']!=@today.iso8601 %>
+      <%= promotion_checklist(progress) %>
+      <% if admin? && (rank['baseline']==1 || rank['awarded_on']!=@today.iso8601) %>
         <%= link("/athletes/#{id}/promote",'Review promotion','secondary') %>
       <% end %>
     </div>
   </section>
 <% end %>
-<div class="two-panels">
+<div>
   <section class="panel">
     <div class="panelhead">
-      <h2>Techniques covered in training</h2>
+      <h2>Excused absences <%= excused_now ? %(<span class="tag free">Excused now · #{h(excused_now['reason'])}</span>) : '' %></h2>
+      <a href="/athletes/<%= id %>/excusals/new">Add ＋</a>
     </div>
-    <% if exposure.empty? %>
-      <%= blank('No techniques recorded yet','Techniques appear here when the athlete attends a session.') %>
+    <% if excusals.empty? %>
+      <%= blank('None recorded', 'Injury, illness, exams or travel. Main sessions during an excused period don’t lower the attendance percentage.') %>
     <% else %>
-      <div class="stack">
-        <% exposure.each do |t| %>
+      <div class="stack vertical">
+        <% excusals.each do |e| %>
           <div>
-            <b><%= h(t['name']) %></b><span><%= amount(t['visits'],%w[session sessions]) %></span>
+            <b><%= h(e['reason']) %> · <%= date_label(e['starts_on'], true) %> – <%= date_label(e['ends_on'], true) %></b>
+            <span><%= h(e['note']) %></span>
+            <span class="row-actions"><a href="/excusals/<%= e['id'] %>/edit">Edit</a><%= delete_button("/excusals/#{e['id']}/delete") %></span>
           </div>
         <% end %>
       </div>
     <% end %>
   </section>
+</div>
+<div class="two-panels">
   <section class="panel">
     <div class="panelhead">
-      <h2>Coach assessments</h2>
-      <a href="/athletes/<%= id %>/assess">Assess ＋</a>
+      <h2>Topics trained</h2>
     </div>
-    <% if assessments.empty? %>
-      <%= blank('No assessments yet','Record how independently the athlete can perform a technique.') %>
+    <% if exposure.empty? %>
+      <%= blank('No topics recorded yet','Topics appear here when the athlete attends a session with topics ticked.') %>
     <% else %>
-      <div class="stack vertical">
-        <% assessments.each do |t| %>
+      <div class="stack">
+        <% exposure.each do |t| %>
           <div>
-            <b><%= h(t['name']) %> · <%= LEVELS[t['level']-1] %></b><span><%= date_label(t['observed_on'],true) %><%= h(" · "+t['note']) unless t['note'].empty? %></span>
+            <b><%= h(t['name']) %></b><span><%= amount(t['visits'],%w[session sessions]) %></span>
           </div>
         <% end %>
       </div>
@@ -122,6 +132,7 @@
             <div>
               <strong><%= h(c['result']) %></strong>
               <a href="/athletes/<%= id %>/tournaments/<%= c['id'] %>/edit" aria-label="Edit result for <%= h(c['name']) %>">Edit result</a>
+              <% if admin? %><a class="danger-link" href="/athletes/<%= id %>/tournaments/<%= c['id'] %>/delete" aria-label="Remove result for <%= h(c['name']) %>">Remove</a><% end %>
             </div>
           </li>
         <% end %>
@@ -140,6 +151,9 @@
           <%= badge(r['belt'],r['stripes']) %>
         </div>
         <span><%= date_label(r['awarded_on'],true) %> · <%= r['baseline']==1 ? 'Starting rank' : 'Promotion' %><%= h(" · "+r['note']) unless r['note'].empty? %></span>
+        <% if r['id']==rank['id'] && r['baseline']==0 %>
+          <%= delete_button("/athletes/#{id}/promotions/#{r['id']}/delete",'Undo') %>
+        <% end %>
       </div>
     <% end %>
   </div>

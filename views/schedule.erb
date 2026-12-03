@@ -1,0 +1,87 @@
+<%
+  month = begin
+    query('month') =~ /\A(\d{4})-(\d{2})\z/ ? Date.new($1.to_i, $2.to_i, 1) : Date.new(@today.year, @today.month, 1)
+  rescue ArgumentError
+    Date.new(@today.year, @today.month, 1)
+  end
+  last = month.next_month - 1
+  grid_start = month - (month.cwday - 1)
+  grid_end = last + (7 - last.cwday)
+  by_day = @store.sessions_by_day(grid_start, grid_end)
+  in_month = by_day.select { |d, _| d[0,7] == month.strftime('%Y-%m') }.values.flatten
+  series = @store.series_list
+  month_key = ->(d) { d.strftime('%Y-%m') }
+  # Planned = future; done = has attendance; open = date reached but no attendance recorded yet.
+  state = ->(s) { s['cancelled'] == 1 ? 'off' : s['held_on'] > @today.iso8601 ? 'planned' : (s['attendees'] > 0 ? 'done' : 'open') }
+%>
+<%= heading('Schedule', nil, buttons(link("/sessions/new?date=#{[@today, month].max.iso8601}", '＋ Plan session'), link('/series/new', '＋ Repeating training', 'secondary'), %(<a class="danger-link" href="/schedule/cancel">Cancel dates…</a>))) %>
+<section class="panel">
+  <div class="panelhead calendar-head">
+    <div class="month-nav">
+      <a class="button secondary" href="/schedule?month=<%= month_key[month.prev_month] %>" aria-label="Previous month">‹</a>
+      <h2><%= MONTHS[month.month-1] %> <%= month.year %></h2>
+      <a class="button secondary" href="/schedule?month=<%= month_key[month.next_month] %>" aria-label="Next month">›</a>
+    </div>
+    <div class="month-links">
+      <span class="muted"><%= amount(in_month.size, %w[session sessions]) %></span>
+      <% unless month.year == @today.year && month.month == @today.month %><a href="/schedule">Today</a><% end %>
+      <a href="/schedule/year?year=<%= month.year %>">Year view</a><% if admin? %><a href="/export/sessions.xlsx?month=<%= month.strftime('%Y-%m') %>">Excel ↓</a><% end %>
+    </div>
+  </div>
+  <div class="legend">
+    <span><i class="dot planned"></i>Planned</span><span><i class="dot done"></i>Attendance recorded</span><span><i class="dot open"></i>Needs attendance</span><span><i class="dot free-dot"></i>Dashed = free to attend</span>
+  </div>
+  <div class="calendar" role="table" aria-label="<%= MONTHS[month.month-1] %> <%= month.year %>">
+    <div class="cal-row cal-weekdays" role="row">
+      <% WEEKDAY_NAMES.each do |d| %><span role="columnheader"><%= d %></span><% end %>
+    </div>
+    <% (grid_start..grid_end).each_slice(7) do |week| %>
+      <div class="cal-row" role="row">
+        <% week.each do |d| %>
+          <% list = by_day.fetch(d.iso8601, []) %>
+          <div role="cell" class="cal-day <%= 'other-month' unless d.month == month.month %> <%= 'today' if d == @today %>">
+            <a class="cal-date" href="/sessions/new?date=<%= d.iso8601 %>" title="Plan a session on <%= date_label(d, true) %>"><%= d.day %></a>
+            <% list.each do |s| %>
+              <a class="cal-chip <%= state[s] %> <%= 'free' if s['optional'].to_i == 1 %> <%= 'cancelled' if s['cancelled'] == 1 %>" href="/sessions/<%= s['id'] %>" title="<%= h(time_prefix(s) + s['title'] + (s['leader'].empty? ? '' : " · led by #{s['leader']}")) %>"><%= h([s['start_time'], s['kind']].reject(&:empty?).join(' ')) %></a>
+            <% end %>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+  <div class="agenda">
+    <% if in_month.empty? %>
+      <%= blank('Nothing scheduled this month', 'Plan a session or add a repeating training.') %>
+    <% else %>
+      <div class="stack">
+        <% in_month.each do |s| %>
+          <div>
+            <a href="/sessions/<%= s['id'] %>"><i class="dot <%= state[s] %>"></i><%= h(s['kind']) %><%= free_tag(s) %><%= s['cancelled'] == 1 ? ' <span class="tag unpaid">Cancelled</span>' : '' %></a>
+            <span><%= WEEKDAYS[Date.iso8601(s['held_on']).wday] %>, <%= date_label(s['held_on']) %><%= h(time_range(s).empty? ? '' : " · #{time_range(s)}") %></span>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</section>
+<section class="panel">
+  <div class="panelhead">
+    <h2>Repeating trainings <small><%= series.size %></small></h2>
+    <a href="/series/new">Add ＋</a>
+  </div>
+  <% if series.empty? %>
+    <%= blank('No repeating trainings yet', 'For example, No-Gi every Tuesday and Thursday at 19:00 from September to December.') %>
+  <% else %>
+    <div class="stack">
+      <% series.each do |r| %>
+        <div>
+          <span>
+            <b><%= h(r['title']) %></b> <span class="tag"><%= h(r['kind']) %></span><br>
+            <span class="muted"><%= h(weekday_names(r['weekdays'])) %><%= h(time_range(r).empty? ? '' : " · #{time_range(r)}") %> · <%= date_label(r['starts_on'], true) %> – <%= date_label(r['ends_on'], true) %> · <%= amount(r['upcoming'], %w[upcoming\ session upcoming\ sessions]) %><%= r['separate'] > 0 ? " (#{r['separate']} edited separately)" : '' %></span>
+          </span>
+          <span class="row-actions"><a href="/series/<%= r['id'] %>/edit">Edit</a><%= delete_button("/series/#{r['id']}/delete") %></span>
+        </div>
+      <% end %>
+    </div>
+  <% end %>
+</section>

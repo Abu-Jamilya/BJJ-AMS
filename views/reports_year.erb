@@ -1,0 +1,64 @@
+<%
+  year = query('year').match?(/\A\d{4}\z/) ? query('year').to_i.clamp(1900, 2199) : @today.year
+  months = (1..12).map { |m| Date.new(year, m, 1) }
+  by_month = months.map { |m| @store.attendance_report(m, m.next_month - 1) }
+  held = by_month.map { |rows| rows.first ? rows.first[:held] : 0 }
+  year_report = @store.attendance_report(months.first, Date.new(year, 12, 31))
+  leaders = @store.leader_counts(months.first, Date.new(year, 12, 31))
+  cell = ->(rows, athlete_id) { rows.find { |r| r[:athlete]['id'] == athlete_id } }
+%>
+<%= back('/reports', 'Monthly report') %>
+<%= heading("#{year} attendance", "#{amount(held.sum, %w[main\ session main\ sessions])} held") %>
+<div class="year-nav">
+  <a class="button secondary" href="/reports/year?year=<%= year - 1 %>">‹ <%= year - 1 %></a>
+  <% unless year == @today.year %><a href="/reports/year">This year</a><% end %>
+  <a class="button secondary" href="/reports/year?year=<%= year + 1 %>"><%= year + 1 %> ›</a>
+</div>
+<section class="panel">
+  <div class="panelhead"><h2>Attendance by month</h2><span class="muted">percent of main sessions held that month; free sessions not counted</span></div>
+  <% if held.sum.zero? %>
+    <%= blank('No sessions held this year') %>
+  <% else %>
+    <div class="table-wrap">
+      <table class="year-table">
+        <thead>
+          <tr>
+            <th>Athlete</th>
+            <% months.each_with_index do |m, i| %><th><a href="/reports?month=<%= m.strftime('%Y-%m') %>"><%= MONTHS[i][0,3] %></a></th><% end %>
+            <th>Year</th>
+          </tr>
+          <tr class="muted-row">
+            <td>Main sessions held</td>
+            <% held.each do |n| %><td><%= n.zero? ? '·' : n %></td><% end %>
+            <td><%= held.sum %></td>
+          </tr>
+        </thead>
+        <tbody>
+          <% year_report.each do |r| %>
+            <tr>
+              <td><%= person(r[:athlete]) %></td>
+              <% by_month.each_with_index do |rows, i| %>
+                <% c = cell[rows, r[:athlete]['id']] %>
+                <% p = c && held[i] > 0 ? c[:percent] : nil %>
+                <td class="heat" style="--p:<%= p.to_i %>" title="<%= c ? "#{c[:visits]} of #{held[i]} main sessions, #{c[:extra]} free" : '' %>"><%= p.nil? ? '·' : "#{p}%" %></td>
+              <% end %>
+              <td><b><%= percent(r[:percent]) %></b></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>
+<section class="panel">
+  <div class="panelhead"><h2>Led by in <%= year %></h2></div>
+  <% if leaders.empty? %>
+    <%= blank('No leaders recorded this year') %>
+  <% else %>
+    <div class="stack">
+      <% leaders.each do |l| %>
+        <div><b><%= h(l[:name]) %></b><span><%= amount(l[:sessions], %w[session sessions]) %> · <%= format('%g', (l[:minutes] / 60.0).round(1)) %> h</span></div>
+      <% end %>
+    </div>
+  <% end %>
+</section>

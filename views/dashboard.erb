@@ -1,12 +1,17 @@
 <%
-  team=@s.roster
-  sessions=@s.sessions
+  team=@store.roster
+  sessions=@store.past_sessions
+  all_week=@store.sessions_by_day(@today-(@today.cwday-1), @today-(@today.cwday-1)+6).values.flatten
+  upcoming=@store.upcoming_sessions(limit: 5)
   week_start=@today-(@today.cwday-1)
-  week=sessions.select { |s| s['held_on']>=week_start.iso8601 }
+  week=all_week
   visits=week.sum { |s| s['attendees'] }
   active=team.count { |a| a['active']==1 }
-  events=@s.competitions.select { |c| c['event_on']>=@today.iso8601 }.sort_by { |c| c['event_on'] }
-  skills=@s.value('SELECT COUNT(*) FROM assessments')
+  events=@store.competitions.select { |c| c['event_on']>=@today.iso8601 }.sort_by { |c| c['event_on'] }
+  month_start=Date.new(@today.year,@today.month,1)
+  month_report=@store.attendance_report(month_start,month_start.next_month-1)
+  active_rows=month_report.select { |r| r[:athlete]['active']==1 && r[:percent] }
+  team_percent=active_rows.empty? ? nil : (active_rows.sum { |r| r[:percent] }.to_f/active_rows.size).round
   week_end=week_start+6
 %>
 <%= heading('Team overview',nil,link('/sessions/new','＋ Log session')) %>
@@ -20,16 +25,9 @@
       <%= amount(week.size,%w[session sessions]) %><span> / </span><%= amount(visits,%w[visit visits]) %>
     </p>
   </div>
-  <div class="belt-art" aria-hidden="true">
-    <div class="weave belt-under">
-    </div>
-    <div class="weave belt-over">
-      <i></i>
-    </div>
-  </div>
 </section>
 <div class="metrics">
-  <% [['Athletes',active,'on the active roster','/athletes','people'],['Sessions',sessions.size,'logged by the club','/sessions','calendar'],['Skill assessments',skills,'coach observations','/techniques','book'],['Competitions',events.size,'upcoming events','/competitions','flag']].each do |label,n,detail,url,icon| %>
+  <% [['Athletes',active,'on the active roster','/athletes','people'],['Sessions',sessions.size,'logged by the club','/sessions','calendar'],['Attendance',percent(team_percent),"main sessions, #{MONTHS[@today.month-1]}",'/reports','chart'],['Competitions',events.size,'upcoming events','/competitions','flag']].each do |label,n,detail,url,icon| %>
     <a class="metric" href="<%= url %>"><span class="metric-label"><span class="icon i-<%= icon %>" aria-hidden="true"></span><%= label %></span><strong><%= n %></strong><small><%= detail %></small></a>
   <% end %>
 </div>
@@ -43,7 +41,7 @@
       <div class="first-session">
         <span class="large-icon"><span class="icon i-calendar"></span></span>
         <h3>No sessions logged yet</h3>
-        <p>Log your first session to track attendance and techniques.</p>
+        <p>Log your first session to track attendance.</p>
         <%= link('/sessions/new','Log session','secondary') %>
       </div>
     <% else %>
@@ -71,6 +69,35 @@
     </div>
   </section>
 </div>
+<section class="panel">
+  <div class="panelhead">
+    <h2>Coming up</h2>
+    <a href="/schedule">Schedule <span aria-hidden="true">↗</span></a>
+  </div>
+  <% if upcoming.empty? %>
+    <%= blank('Nothing planned yet','Plan sessions or add a repeating training in Schedule.') %>
+  <% else %>
+    <% upcoming.each do |s| %>
+      <a class="event-row" href="/sessions/<%= s['id'] %>"><b><%= h(s['kind']) %><%= h(s['leader'].empty? ? '' : " · #{s['leader']}") %><%= free_tag(s) %></b><span><%= WEEKDAYS[Date.iso8601(s['held_on']).wday] %>, <%= date_label(s['held_on']) %><%= h(time_range(s).empty? ? '' : " · #{time_range(s)}") %></span></a>
+    <% end %>
+  <% end %>
+</section>
+<% inactive = @store.inactive_athletes %>
+<section class="panel">
+  <div class="panelhead">
+    <h2>Haven’t trained recently <small><%= inactive.size %></small></h2>
+    <span class="muted">no visit for <%= @store.rules['inactive_days'] %>+ days, excused athletes left out</span>
+  </div>
+  <% if inactive.empty? %>
+    <%= blank('Everyone has trained recently') %>
+  <% else %>
+    <div class="stack">
+      <% inactive.first(8).each do |x| %>
+        <div><%= person(x[:athlete]) %><span><%= x[:last] ? "last trained #{date_label(x[:last], true)} · #{x[:days]} days ago" : "no visits yet · #{x[:days]} days" %></span></div>
+      <% end %>
+    </div>
+  <% end %>
+</section>
 <section class="panel">
   <div class="panelhead">
     <h2>Upcoming competitions</h2>

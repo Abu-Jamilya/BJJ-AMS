@@ -1,0 +1,81 @@
+<%
+  d = pick('divisions')
+  c = @store.find('competitions', d['competition_id'])
+  list = @store.matches(d['id'])
+  entrants = @store.entrant_details(c['id']).select { |e| e['division_id'] == d['id'] && e['result'] != 'Withdrew' }
+  rounds = list.group_by { |m| m['round'] }
+  total = rounds.keys.max.to_i
+  round_name = ->(r) { {0=>'Final', 1=>'Semi-finals', 2=>'Quarter-finals'}.fetch(total - r, "Round #{r}") }
+  can_record = c['event_on'] <= @today.iso8601
+  medals = entrants.select { |e| %w[Gold Silver Bronze].include?(e['result']) }.sort_by { |e| %w[Gold Silver Bronze].index(e['result']) }
+%>
+<%= back("/competitions/#{c['id']}", c['name']) %>
+<%= heading(d['name'], "#{c['name']} · #{date_label(c['event_on'], true)} · #{amount(entrants.size, %w[athlete athletes])}",
+            buttons(link("/divisions/#{d['id']}/edit", 'Edit division', 'secondary'), list.empty? ? nil : delete_button("/divisions/#{d['id']}/bracket/delete", 'Clear bracket'))) %>
+<% unless medals.empty? %>
+  <section class="panel podium">
+    <% medals.each do |e| %>
+      <div class="medal <%= e['result'].downcase %>"><span><%= h(e['result']) %></span><b><%= h(e['name']) %></b></div>
+    <% end %>
+  </section>
+<% end %>
+<% if list.empty? %>
+  <section class="panel">
+    <div class="panelhead"><h2>Athletes <small><%= entrants.size %></small></h2><a href="/competitions/<%= c['id'] %>/entrants">Change ✎</a></div>
+    <% if entrants.empty? %>
+      <%= blank('No athletes in this division', 'Assign athletes on the competition page or under Weigh-ins and divisions.') %>
+    <% else %>
+      <div class="stack">
+        <% entrants.each do |e| %>
+          <div><b><%= h(e['name']) %></b><span><%= h([e['age'] ? "#{e['age']} yrs" : nil, BELTS[e['belt']], e['weight'] ? "#{format('%g', e['weight'])} kg" : nil].compact.join(' · ')) %></span></div>
+        <% end %>
+      </div>
+      <form method="post" action="/divisions/<%= d['id'] %>/bracket" class="form-actions">
+        <%= fields %>
+        <button class="button primary" <%= 'disabled' if entrants.size < 2 %>>Draw bracket</button>
+        <span class="muted"><%= entrants.size < 2 ? 'A bracket needs at least two athletes.' : 'Athletes are placed in random order. Byes go to as few athletes as possible.' %></span>
+      </form>
+    <% end %>
+  </section>
+<% else %>
+  <% unless can_record %>
+    <p class="callout">Results can be recorded from the competition day (<%= date_label(c['event_on'], true) %>).</p>
+  <% end %>
+  <div class="bracket" style="--rounds: <%= total %>">
+    <% (1..total).each do |r| %>
+      <div class="bracket-round">
+        <h3><%= round_name[r] %></h3>
+        <div class="bracket-matches">
+          <% rounds[r].each do |m| %>
+            <div class="match <%= 'decided' if m['winner_id'] %> <%= 'bye' if m['method'] == 'Bye' %>">
+              <% [[m['athlete1_id'], m['name1']], [m['athlete2_id'], m['name2']]].each do |aid, name| %>
+                <div class="fighter <%= 'winner' if aid && aid == m['winner_id'] %> <%= 'loser' if aid && m['winner_id'] && aid != m['winner_id'] %>">
+                  <%= aid ? h(name) : (m['method'] == 'Bye' ? '<span class="muted">bye</span>' : '<span class="muted">—</span>') %>
+                </div>
+              <% end %>
+              <% if m['method'] == 'Bye' %>
+                <small class="muted">Bye</small>
+              <% elsif m['winner_id'] %>
+                <form method="post" action="/matches/<%= m['id'] %>" class="match-form">
+                  <%= fields %><input type="hidden" name="winner" value="">
+                  <small><%= h(m['method']) %></small><button class="link-button">Clear</button>
+                </form>
+              <% elsif m['athlete1_id'] && m['athlete2_id'] && can_record %>
+                <form method="post" action="/matches/<%= m['id'] %>" class="match-form">
+                  <%= fields %>
+                  <select name="winner" required aria-label="Winner">
+                    <option value="">Winner…</option>
+                    <option value="<%= m['athlete1_id'] %>"><%= h(m['name1']) %></option>
+                    <option value="<%= m['athlete2_id'] %>"><%= h(m['name2']) %></option>
+                  </select>
+                  <select name="method" aria-label="How"><%= options(METHODS.map { |x| [x, x] }, 'Submission') %></select>
+                  <button class="button primary">Save</button>
+                </form>
+              <% end %>
+            </div>
+          <% end %>
+        </div>
+      </div>
+    <% end %>
+  </div>
+<% end %>

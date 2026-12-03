@@ -1,0 +1,5 @@
+<input type="hidden" name="optional_shown" value="1">
+<label class="check optional-check">
+  <input type="checkbox" name="optional" value="1" <%= 'checked' if (@params.empty? ? @optional_default.to_i == 1 : @params.fetch('optional', []).include?('1')) %>>
+  <span>Free to attend <small class="muted">not counted in attendance percentages; shown as extra training</small></span>
+</label>

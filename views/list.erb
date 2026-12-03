@@ -1,7 +1,7 @@
 <% case @path
 when '/athletes'
- team=@s.roster %>
-  <%= heading('Athletes',nil,link('/athletes/new','＋ Add athlete')) %>
+ team=@store.roster %>
+  <%= heading('Athletes',nil,buttons(admin? ? link('/export/roster.xlsx','Excel ↓','secondary') : nil,link('/athletes/new','＋ Add athlete'))) %>
   <section class="panel">
     <div class="panelhead">
       <h2>
@@ -35,14 +35,16 @@ when '/athletes'
                 <td><%= a['visits'] %></td>
                 <td>
                   <%
-                    progress=@s.progress(a['id'],a)
+                    progress=@store.progress(a['id'],a)
                     if progress.nil?
                   %>
                     Black belt
+                  <% elsif (ex = @store.excused_on(a['id'])) %>
+                    <span class="tag free">Excused · <%= h(ex['reason']) %></span>
                   <% elsif progress[:ready] %>
                     <span class="tag good">Ready for review</span>
                   <% else %>
-                    <%= progress[:visits] %> / <%= progress[:goal_visits] %> sessions · <%= progress[:skills] %> / <%= progress[:goal_skills] %> skills
+                    <span class="muted"><%= h(progress_summary(progress)) %></span>
                   <% end %>
                 </td>
                 <td><%= a['active']==1 ? 'Active' : 'Paused' %></td>
@@ -56,9 +58,19 @@ when '/athletes'
   </section>
 <%
   when '/sessions'
-  items=@s.sessions
+  items=@store.past_sessions
+  upcoming=@store.upcoming_sessions(limit: 10)
 %>
-  <%= heading('Sessions',nil,link('/sessions/new','＋ Log session')) %>
+  <%= heading('Sessions',nil,buttons(admin? ? link("/export/sessions.xlsx?month=#{@today.strftime('%Y-%m')}",'Excel (this month) ↓','secondary') : nil,link('/schedule','Schedule','secondary'),link('/sessions/new','＋ Log session'))) %>
+  <% unless upcoming.empty? %>
+    <section class="panel">
+      <div class="panelhead">
+        <h2>Coming up</h2>
+        <a href="/schedule">Full schedule ↗</a>
+      </div>
+      <%= sessions_table(upcoming) %>
+    </section>
+  <% end %>
   <section class="panel">
     <div class="panelhead">
       <h2>
@@ -70,24 +82,24 @@ when '/athletes'
   </section>
 <%
   when '/techniques'
-  items=@s.rows('SELECT t.*, (SELECT COUNT(*) FROM session_techniques st WHERE st.technique_id=t.id) sessions, (SELECT COUNT(*) FROM assessments a WHERE a.technique_id=t.id) reviews FROM techniques t ORDER BY category,name')
+  items=@store.technique_usage
 %>
-  <%= heading('Techniques',nil,link('/techniques/new','＋ Add technique')) %>
+  <%= heading('Topics','Broad areas you can tick on a session. Write details in the session notes.',link('/techniques/new','＋ Add topic')) %>
   <section class="panel">
     <div class="panelhead">
       <h2>
-        Technique library <small><%= items.size %></small>
+        Topic list <small><%= items.size %></small>
       </h2>
-      <input type="search" class="search" aria-label="Search techniques" placeholder="Search techniques…" data-filter="catalog">
+      <input type="search" class="search" aria-label="Search topics" placeholder="Search topics…" data-filter="catalog">
     </div>
     <div class="table-wrap">
       <table id="catalog">
         <thead>
           <tr>
-            <th>Technique</th>
+            <th>Topic</th>
             <th>Category</th>
             <th>Sessions</th>
-            <th>Assessments</th>
+            <th><span class="sr">Actions</span></th>
           </tr>
         </thead>
         <tbody>
@@ -100,7 +112,7 @@ when '/athletes'
                 <span class="tag"><%= h(t['category']) %></span>
               </td>
               <td><%= t['sessions'] %></td>
-              <td><%= t['reviews'] %></td>
+              <td class="row-actions"><a href="/techniques/<%= t['id'] %>/edit">Edit</a><%= delete_button("/techniques/#{t['id']}/delete") %></td>
             </tr>
           <% end %>
         </tbody>
@@ -110,9 +122,9 @@ when '/athletes'
   </section>
 <%
   when '/competitions'
-  items=@s.competitions
+  items=@store.competitions
 %>
-  <%= heading('Competitions',nil,link('/competitions/new','＋ Add competition')) %>
+  <%= heading('Competitions',nil,buttons(admin? ? link('/export/competitions.xlsx','Excel ↓','secondary') : nil,link('/competitions/new','＋ Add competition'))) %>
   <section class="panel">
     <div class="panelhead">
       <h2>

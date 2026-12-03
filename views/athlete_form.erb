@@ -1,7 +1,7 @@
 <%
   editing=@path.end_with?('/edit')
   a=editing ? pick('athletes') : {}
-  rank=editing ? @s.current_rank(a['id']) : {}
+  rank=editing ? @store.current_rank(a['id']) : {}
   cancel=editing ? "/athletes/#{a['id']}" : '/athletes'
 %>
 <%= back(cancel,editing ? 'Athlete profile' : 'Athletes') %><%= heading(editing ? 'Edit profile' : 'New athlete') %>
@@ -27,8 +27,18 @@
     </div>
     <label>
       Club <small>optional</small>
-      <input name="club" maxlength="120" value="<%= h(val('club',a['club'])) %>" placeholder="e.g. NU Grappling">
+      <input name="club" maxlength="120" value="<%= h(val('club',a.fetch('club','NU Grappling'))) %>" placeholder="e.g. NU Grappling">
     </label>
+    <div class="pair">
+      <label>
+        Date of birth <small>optional, for age divisions</small>
+        <input type="date" name="birth_date" max="<%= @today %>" value="<%= h(val('birth_date',a['birth_date'])) %>">
+      </label>
+      <label>
+        Gender <small>optional, for divisions</small>
+        <select name="gender"><%= options([['','Not set']]+GENDERS.map { |g| [g,g] },val('gender',a['gender'])) %></select>
+      </label>
+    </div>
     <div class="pair">
       <label>
         Weight (kg) <small>optional</small>
@@ -39,6 +49,11 @@
         <input type="number" name="height_cm" inputmode="decimal" min="0.1" max="300" step="0.1" value="<%= h(val('height_cm',a['height_cm'])) %>">
       </label>
     </div>
+    <label>
+      Measured on
+      <input type="date" name="measured_on" required max="<%= @today %>" value="<%= h(val('measured_on',@today)) %>">
+      <small>When weight or height changes, a dated entry is added to the measurement history.</small>
+    </label>
     <label>
       Coach notes <small>optional</small>
       <textarea name="notes" maxlength="4000" rows="3"><%= h(val('notes',a['notes'])) %></textarea>
@@ -64,7 +79,7 @@
       <label>
         Tracking start date
         <input type="date" name="awarded_on" required max="<%= @today %>" value="<%= h(val('awarded_on',rank.fetch('awarded_on',@today))) %>">
-        <small>Attendance and assessments from this date count toward the next promotion.</small>
+        <small>Attendance from this date counts toward the next promotion.</small>
       </label>
     </fieldset>
   <% end %>

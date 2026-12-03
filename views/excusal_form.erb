@@ -1,0 +1,28 @@
+<%
+  editing = @path.start_with?('/excusals/')
+  e = editing ? pick('excusals') : {}
+  a = editing ? (@store.find('athletes', e['athlete_id']) || (raise Missing)) : pick('athletes')
+  cancel = "/athletes/#{a['id']}"
+%>
+<%= back(cancel, a['name']) %><%= heading(editing ? 'Edit excused absence' : 'Excused absence', a['name']) %>
+<form method="post" class="form panel">
+  <%= fields(e['version']) %>
+  <fieldset>
+    <p class="muted form-hint">Main sessions held during this period won't count against the athlete's attendance percentage. If they come anyway, the session still counts as attended.</p>
+    <div class="triple">
+      <label>Reason
+        <select name="reason"><%= options(Actions::EXCUSE_REASONS.map { |r| [r, r] }, val('reason', e.fetch('reason', 'Injury'))) %></select>
+      </label>
+      <label>From
+        <input type="date" name="starts_on" required value="<%= h(val('starts_on', e.fetch('starts_on', @today.iso8601))) %>">
+      </label>
+      <label>Until <small>inclusive</small>
+        <input type="date" name="ends_on" required value="<%= h(val('ends_on', e.fetch('ends_on', (@today + 13).iso8601))) %>">
+      </label>
+    </div>
+    <label>Note <small>optional, e.g. “shoulder, cleared by doctor on…”</small>
+      <input name="note" maxlength="500" value="<%= h(val('note', e['note'])) %>">
+    </label>
+  </fieldset>
+  <div class="form-actions"><button class="button primary">Save</button><a href="<%= cancel %>">Cancel</a></div>
+</form>

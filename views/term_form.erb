@@ -1,0 +1,17 @@
+<%
+  editing = @path.end_with?('/edit')
+  t = editing ? pick('terms') : {}
+  num = ->(v) { v.nil? ? '' : format('%g', v) }
+%>
+<%= back('/terms', 'Terms') %><%= heading(editing ? "Edit #{t['name']}" : 'New term') %>
+<form method="post" class="form panel">
+  <%= fields(t['version']) %>
+  <fieldset>
+    <label>Name <input name="name" required maxlength="60" placeholder="e.g. Fall 2026" value="<%= h(val('name', t['name'])) %>" autofocus></label>
+    <div class="pair">
+      <label>First day <input type="date" name="starts_on" required value="<%= h(val('starts_on', t['starts_on'])) %>"></label>
+      <label>Last day <input type="date" name="ends_on" required value="<%= h(val('ends_on', t['ends_on'])) %>"></label>
+    </div>
+  </fieldset>
+  <div class="form-actions"><button class="button primary">Save term</button><a href="/terms">Cancel</a></div>
+</form>

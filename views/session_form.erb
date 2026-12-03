@@ -8,17 +8,15 @@
   if template_source
     cancel = '/templates'
     back_label = 'Templates'
-    defaults = @s.rows('SELECT athlete_id FROM template_athletes WHERE template_id=?', id)
-    techniques = @s.rows('SELECT technique_id FROM template_techniques WHERE template_id=?', id)
+    owner = 'session_templates'
   else
     cancel = editing ? "/sessions/#{id}" : '/sessions'
     back_label = 'Session log'
-    defaults = @s.rows('SELECT athlete_id FROM attendance WHERE session_id=?', id)
-    techniques = @s.rows('SELECT technique_id FROM session_techniques WHERE session_id=?', id)
+    owner = 'sessions'
   end
-  usual_ids = defaults.map { |r| r['athlete_id'] }
+  usual_ids = @store.linked_ids(owner, 'athlete_id', id)
   members = selected('athlete', using_template ? [] : usual_ids)
-  tech = selected('technique', techniques.map { |r| r['technique_id'] })
+  tech = selected('technique', @store.linked_ids(owner, 'technique_id', id))
   title = if template_form
     editing ? 'Edit template' : 'New template'
   else
@@ -38,19 +36,26 @@
         <input name="name" required maxlength="120" value="<%= h(val('name',s['name'])) %>" placeholder="e.g. Tuesday No-Gi">
       </label>
     <% end %>
-    <label>
-      Session topic
-      <input name="title" required maxlength="120" placeholder="e.g. Guard retention" value="<%= h(val('title',s['title'])) %>">
-    </label>
+    <div class="pair">
+      <label>
+        Training name
+        <input name="title" required maxlength="120" value="<%= h(val('title',s.fetch('title','NU Grappling'))) %>">
+      </label>
+      <label>
+        Led by <small>coach or senior student</small>
+        <input name="leader" maxlength="100" list="leaders" autocomplete="off" value="<%= h(val('leader',s['leader'])) %>">
+        <datalist id="leaders"><% @store.leader_suggestions.each do |n| %><option value="<%= h(n) %>"></option><% end %></datalist>
+      </label>
+    </div>
     <label>
       Club <small>optional</small>
-      <input name="club" maxlength="120" value="<%= h(val('club',s['club'])) %>" placeholder="e.g. NU Grappling">
+      <input name="club" maxlength="120" value="<%= h(val('club',s.fetch('club','NU Grappling'))) %>" placeholder="e.g. NU Grappling">
     </label>
-    <div class="<%= template_form ? 'pair' : 'triple' %>">
+    <div class="<%= template_form ? 'triple' : 'quad' %>">
       <% unless template_form %>
         <label>
           Date
-          <input type="date" required name="held_on" max="<%= @today %>" value="<%= h(val('held_on',s.fetch('held_on',@today))) %>">
+          <input type="date" required name="held_on" value="<%= h(val('held_on',s.fetch('held_on', query('date').match?(/\A\d{4}-\d{2}-\d{2}\z/) ? query('date') : @today.iso8601))) %>">
         </label>
       <% end %>
       <label>
@@ -60,15 +65,36 @@
         </select>
       </label>
       <label>
+        Start time <small>optional</small>
+        <input type="time" name="start_time" value="<%= h(val('start_time',s['start_time'])) %>">
+      </label>
+      <label>
         Duration (minutes)
         <input type="number" min="1" max="1440" required name="minutes" value="<%= h(val('minutes',s.fetch('minutes',90))) %>">
       </label>
     </div>
+    <%= optional_field(s['optional']) %>
+    <% if template_form %>
+      <input type="hidden" name="weekdays_shown" value="1">
+      <span class="field-label">Usual days</span>
+      <% template_days = selected('weekday', s.fetch('weekdays','').to_s.split(',')) %>
+      <div class="weekday-picker" role="group" aria-label="Usual days">
+        <% WEEKDAY_NAMES.each_with_index do |name, i| %>
+          <label class="check"><input type="checkbox" name="weekday" value="<%= i + 1 %>" <%= 'checked' if template_days.include?((i + 1).to_s) %>><span><%= name %></span></label>
+        <% end %>
+      </div>
+    <% end %>
   </fieldset>
   <fieldset>
     <legend><%= template_form ? 'Usual athletes' : 'Attended' %></legend>
+    <% unless template_form %>
+      <p class="muted form-hint">For a planned (future) session, leave attendance empty and mark it on the day.</p>
+    <% end %>
+    <% if editing && !template_form && s['series_id'] %>
+      <p class="muted form-hint">This session is part of a repeating training. Changes here apply to this date only, and later changes to the repeating training won't overwrite them.</p>
+    <% end %>
     <%
-      team = @s.roster
+      team = @store.roster
       if using_template
         regulars, others = team.partition { |athlete| usual_ids.include?(athlete['id']) }
         team = regulars + others
@@ -89,9 +115,9 @@
     <% end %>
   </fieldset>
   <fieldset>
-    <legend>Session techniques</legend>
+    <legend>Topics <small>optional, tick any that fit</small></legend>
     <div class="check-grid">
-      <% @s.rows('SELECT * FROM techniques ORDER BY name').each do |t| %>
+      <% @store.techniques.each do |t| %>
         <label class="check">
           <input type="checkbox" name="technique" value="<%= t['id'] %>" <%= 'checked' if tech.include?(t['id'].to_s) %>>
           <span><%= h(t['name']) %></span>
@@ -101,10 +127,10 @@
   </fieldset>
   <fieldset>
     <legend>
-      Notes <small>optional</small>
+      What we worked on <small>optional, write anything</small>
     </legend>
     <label>
-      <span class="sr">Session notes</span>
+      <span class="sr">What we worked on</span>
       <textarea rows="3" maxlength="4000" name="notes"><%= h(val('notes',s['notes'])) %></textarea>
     </label>
   </fieldset>
