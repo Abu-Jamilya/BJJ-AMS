@@ -37,13 +37,14 @@ module Club
       today = Date.today
       rows = @store.roster.map do |a|
         excused = @store.excused_on(a['id'])
-        [a['name'], a['club'], a['team_group'], a['gender'], a['birth_date'], Store.age(a['birth_date'], today),
-         BELTS[a['belt']], a['stripes'], a['weight_kg'], a['height_cm'], a['active'] == 1 ? 'Active' : 'Paused',
-         excused ? excused['reason'] : '', a['visits']]
+        [a['first_name'].to_s.empty? ? a['name'] : a['first_name'], a['last_name'], a['nu_id'], a['club'], a['team_group'],
+         a['gender'], a['birth_date'], Store.age(a['birth_date'], today), a['training_since'],
+         Store.training_length(a['training_since'], today), BELTS[a['belt']], a['stripes'], a['weight_kg'], a['height_cm'],
+         a['active'] == 1 ? 'Active' : 'Paused', excused ? excused['reason'] : '', a['visits']]
       end
       ["roster-#{today.iso8601}.xlsx",
-       [['Roster', ['Name', 'Club', 'Group', 'Gender', 'Date of birth', 'Age', 'Belt', 'Stripes', 'Weight (kg)', 'Height (cm)',
-                    'Status', 'Excused now', 'All visits'], rows]]]
+       [['Roster', ['First name', 'Surname', 'NU ID', 'Club', 'Group', 'Gender', 'Date of birth', 'Age', 'Started training',
+                    'Training for', 'Belt', 'Stripes', 'Weight (kg)', 'Height (cm)', 'Status', 'Excused now', 'All visits'], rows]]]
     end
 
     def attendance

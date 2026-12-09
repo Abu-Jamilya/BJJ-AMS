@@ -9,10 +9,26 @@
   <%= fields(a['version']) %>
   <fieldset>
     <legend>Profile</legend>
-    <label>
-      Full name
-      <input name="name" required maxlength="100" autocomplete="off" value="<%= h(val('name',a['name'])) %>" autofocus>
-    </label>
+    <div class="pair">
+      <label>
+        First name
+        <input name="first_name" required maxlength="60" autocomplete="off" value="<%= h(val('first_name',a['first_name'])) %>" autofocus>
+      </label>
+      <label>
+        Surname
+        <input name="last_name" required maxlength="60" autocomplete="off" value="<%= h(val('last_name',a['last_name'])) %>">
+      </label>
+    </div>
+    <div class="pair">
+      <label>
+        NU ID <small>optional</small>
+        <input name="nu_id" inputmode="numeric" pattern="[0-9 ]{6,14}" maxlength="14" autocomplete="off" value="<%= h(val('nu_id',a['nu_id'])) %>" placeholder="e.g. 202412345">
+      </label>
+      <label>
+        Started training <small>optional, roughly is fine</small>
+        <input type="date" name="training_since" max="<%= @today %>" value="<%= h(val('training_since',a['training_since'])) %>">
+      </label>
+    </div>
     <div class="pair">
       <label>
         Group <small>optional</small>

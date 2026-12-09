@@ -52,11 +52,11 @@ After that, **Start.command** and **Restore.command** pick the newer Ruby automa
 
 ## Athletes and sessions
 
-1. Open **Athletes → Add athlete**. Enter a name, current belt, stripes, and the date to start tracking this rank. Club, group, date of birth, gender, weight in kilograms, height in centimeters, and coach notes are optional. Date of birth and gender are used for tournament divisions.
+1. Open **Athletes → Add athlete**. Enter the first name and surname, current belt, stripes, and the date to start tracking this rank. NU ID (unique per athlete), the date they started training, club, group, date of birth, gender, weight in kilograms, height in centimeters, and coach notes are optional. Date of birth and gender are used for tournament divisions.
 2. Open **Sessions → Log session**, or start from a template. A session has a training name (**NU Grappling** by default), club, date, start time, format, duration, **Led by**, attendance, optional topics, and **What we worked on**, a free-text box for anything you want to note. Use **Edit** on a saved session to correct it.
 3. **Led by** is the coach or senior student who ran the training. Type a name or pick one from the suggestions (earlier leaders and athletes on the roster). **Reports** counts how many trainings each person led.
 4. **Topics** are broad areas such as Takedowns, Guard passing, Arm submissions, Chokes, Leg locks or Sparring. Tick any that fit, or none. Add, rename or delete topics under **Topics**.
-5. The athlete profile shows attendance, topics trained, measurements, competitions, and rank history. To update or clear a measurement, choose **Edit**. Each change of weight or height is added, with its date, to **Measurement history**.
+5. The athlete profile shows NU ID, age, how long they have trained, belt and stripes, attendance for the current term and month, and all visits. The administrator also sees a one-click **Paid / Not paid** student fund switch for the current term. Below that are topics trained, measurements, competitions, and rank history. To update or clear a measurement, choose **Edit**. Each change of weight or height is added, with its date, to **Measurement history**.
 6. On an athlete profile, open **Tournament history → Add tournament** to record a result at any event.
 
 ## Attendance reports

@@ -163,8 +163,25 @@ when %r{\A/matches/(\d+)\z} then record_match($1.to_i)
     def athlete(id)
       creating = id.nil?
       before = creating ? {} : require_athlete(id)
-      attrs = {'name'=>field('name',max:100),'team_group'=>field('team_group',optional:true,max:80),
+      attrs = {'team_group'=>field('team_group',optional:true,max:80),
         'notes'=>field('notes',optional:true,max:4000),'active'=>number('active',0..1)}
+      if @params.key?('first_name')
+        first, last = field('first_name',max:60), field('last_name',max:60)
+        attrs.merge!('first_name'=>first,'last_name'=>last,'name'=>"#{first} #{last}")
+      else
+        attrs['name'] = field('name',max:100)
+        attrs.merge!('first_name'=>attrs['name'],'last_name'=>'')
+      end
+      if @params.key?('nu_id')
+        nu_id = field('nu_id',optional:true,max:20).delete(' ')
+        raise InputError, 'The NU ID must be 6 to 12 digits.' unless nu_id.empty? || nu_id.match?(/\A\d{6,12}\z/)
+        taken = nu_id.empty? ? nil : @store.one('SELECT name FROM athletes WHERE nu_id=? AND id!=?', nu_id, id || 0)
+        raise InputError, "NU ID #{nu_id} already belongs to #{taken['name']}." if taken
+        attrs['nu_id'] = nu_id
+      end
+      if @params.key?('training_since')
+        attrs['training_since'] = field('training_since', optional:true).empty? ? nil : day('training_since')
+      end
       attrs['club'] = field('club', optional:true, max:120) if @params.key?('club')
       attrs['weight_kg'] = measurement('weight_kg', 'Weight (kg)', 1000) if @params.key?('weight_kg')
       attrs['height_cm'] = measurement('height_cm', 'Height (cm)', 300) if @params.key?('height_cm')
@@ -385,7 +402,7 @@ when %r{\A/matches/(\d+)\z} then record_match($1.to_i)
       else
         @store.rows('INSERT INTO fund_payments(athlete_id,term_id,paid_on,amount) VALUES (?,?,?,?)', athlete_id, term['id'], Date.today.iso8601, term['fund_amount'] || 0)
       end
-      "/fund?term=#{term['id']}"
+      field('from', optional: true) == 'profile' ? "/athletes/#{athlete_id}" : "/fund?term=#{term['id']}"
     end
 
     def create_current_term

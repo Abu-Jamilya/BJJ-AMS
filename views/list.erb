@@ -19,9 +19,10 @@ when '/athletes'
           <thead>
             <tr>
               <th>Athlete</th>
+              <th>NU ID</th>
               <th>Belt · stripes</th>
               <th>Club and group</th>
-              <th>Attendance</th>
+              <th>Visits</th>
               <th>Next promotion</th>
               <th>Status</th>
             </tr>
@@ -30,6 +31,7 @@ when '/athletes'
             <% team.each do |a| %>
               <tr>
                 <td><%= person(a) %></td>
+                <td class="digit"><%= a['nu_id'].to_s.empty? ? '—' : h(a['nu_id']) %></td>
                 <td><%= badge(a['belt'],a['stripes']) %></td>
                 <td><%= h([a['club'], a['team_group']].reject(&:empty?).join(' · ')) %></td>
                 <td><%= a['visits'] %></td>

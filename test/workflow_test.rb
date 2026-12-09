@@ -1189,11 +1189,38 @@ class WorkflowTest < Minitest::Test
     # Payments are per term: a new term starts with nobody paid.
     spring = add_term('Next term',Date.iso8601(@s.find('terms',term)['ends_on'])+1,Date.iso8601(@s.find('terms',term)['ends_on'])+120)
     assert_includes page("/fund?term=#{spring}"),'0 of 2'
-    refute_includes page('/athletes/1'),'<h2>Student fund</h2>','fund is only on its own page'
+    refute_includes page('/athletes/1'),'<h2>Student fund</h2>','fund is a switch on the profile, not a section'
     save('/terms/new',{'name'=>'Overlap','starts_on'=>@today,'ends_on'=>(Date.today+400).iso8601},422)
     main_session(@today,[1])
     assert_includes page("/reports?term=#{term}"),name
     assert_includes page("/terms/#{term}/delete"),'student fund payments'
+  end
+
+  def test_profile_has_names_nu_id_training_length_attendance_and_fund
+    started = (Date.today << 26).iso8601 # 2 years 2 months ago
+    data = {'first_name'=>'Aidar','last_name'=>'Sadykov','nu_id'=>'202 412 345','training_since'=>started,
+            'birth_date'=>(Date.today << 240).iso8601,'active'=>1,'belt'=>'blue','stripes'=>2,'awarded_on'=>@today}
+    save('/athletes/new',data)
+    a = @s.find('athletes',1)
+    assert_equal ['Aidar Sadykov','Aidar','Sadykov','202412345',started],a.values_at('name','first_name','last_name','nu_id','training_since')
+    assert_equal '2 years 2 months',Club::Store.training_length(started,Date.today)
+    assert_equal 'Less than a month',Club::Store.training_length(Date.today.iso8601,Date.today)
+    assert_equal '1 year',Club::Store.training_length((Date.today << 12).iso8601,Date.today)
+    # The same NU ID can't belong to two athletes, and it must be digits.
+    save('/athletes/new',data.merge('first_name'=>'Other'),422)
+    save('/athletes/new',data.merge('nu_id'=>'abc'),422)
+    save('/athletes/new',data.merge('first_name'=>'Other','nu_id'=>''))
+    save('/athletes/new',data.merge('first_name'=>'Third','nu_id'=>''))
+    term = add_term('This term',Date.today-30,Date.today+30)
+    main_session(@today,[1])
+    body = page('/athletes/1')
+    ['202412345','20 years','2 years 2 months','Blue · 2 stripes','This term','100% · 1 / 1 main','Not paid'].each { |t| assert_includes body,t }
+    assert_includes page('/athletes'),'202412345'
+    # The fund switch on the profile returns to the profile.
+    res = save("/athletes/1/fund/#{term}/toggle",{'from'=>'profile'})
+    assert_equal '/athletes/1?saved=1',res['Location']
+    assert_includes page('/athletes/1'),'✓ Paid'
+    assert_includes page('/athletes/1/edit'),'value="Sadykov"'
   end
 
   def test_inactivity_alert_lists_athletes_without_recent_training

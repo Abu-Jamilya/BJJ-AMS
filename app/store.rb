@@ -20,7 +20,7 @@ module Club
   class Store
     include Promotion
 
-    SCHEMA_VERSION = 10
+    SCHEMA_VERSION = 11
     # Every table name that may appear in dynamically built SQL.
     TABLES = %w[athletes ranks techniques sessions attendance session_techniques assessments competitions entries rules
                 submissions session_templates template_athletes template_techniques measurements series series_techniques divisions matches promotion_conditions
@@ -406,6 +406,17 @@ module Club
       return nil if birth_date.nil? || birth_date.empty?
       born = Date.iso8601(birth_date)
       on.year - born.year - ((on.month > born.month || (on.month == born.month && on.day >= born.day)) ? 0 : 1)
+    end
+
+    # How long someone has trained, e.g. "2 years 3 months", from the date they started.
+    def self.training_length(since, on)
+      return nil if since.nil? || since.empty?
+      start = Date.iso8601(since)
+      months = (on.year - start.year) * 12 + on.month - start.month - (on.day < start.day ? 1 : 0)
+      return 'Less than a month' if months < 1
+      years, rest = months.divmod(12)
+      [years.positive? ? "#{years} #{years == 1 ? 'year' : 'years'}" : nil,
+       rest.positive? ? "#{rest} #{rest == 1 ? 'month' : 'months'}" : nil].compact.join(' ')
     end
 
     # Whether an entrant fits a division. Blank division limits mean "any".

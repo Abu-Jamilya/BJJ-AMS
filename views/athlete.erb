@@ -24,9 +24,42 @@
   <% end %>
   </span>
 </section>
+<%
+  age=Store.age(a['birth_date'],@today)
+  term=@store.term_on(@today) || @store.default_term(@today)
+  term_from=term && Date.iso8601(term['starts_on'])
+  term_to=term && [Date.iso8601(term['ends_on']),@today].min
+  term_row=term && term_from<=@today ? @store.attendance_report(term_from,term_to).find { |r| r[:athlete]['id']==id } : nil
+  month_from=Date.new(@today.year,@today.month,1)
+  month_row=@store.attendance_report(month_from,@today).find { |r| r[:athlete]['id']==id }
+  fund_paid=term && @store.one('SELECT paid_on FROM fund_payments WHERE athlete_id=? AND term_id=?',id,term['id'])
+%>
 <dl class="measurements">
+  <div><dt>NU ID</dt><dd><%= a['nu_id'].to_s.empty? ? 'Not recorded' : h(a['nu_id']) %></dd></div>
+  <div><dt>Age</dt><dd><%= age ? "#{age} years" : 'Not recorded' %></dd></div>
+  <div><dt>Training for</dt><dd><%= h(Store.training_length(a['training_since'],@today) || 'Not recorded') %></dd></div>
+  <div><dt>Belt</dt><dd><%= h(BELTS[rank['belt']]) %> · <%= amount(rank['stripes'],%w[stripe stripes]) %></dd></div>
   <div><dt>Weight</dt><dd><%= a['weight_kg'] ? "#{format('%g',a['weight_kg'])} kg" : 'Not recorded' %></dd></div>
   <div><dt>Height</dt><dd><%= a['height_cm'] ? "#{format('%g',a['height_cm'])} cm" : 'Not recorded' %></dd></div>
+</dl>
+<% attendance_text = ->(r) do
+     free = r && r[:extra].positive? ? " · +#{r[:extra]} free" : ''
+     r && r[:held].positive? ? "#{percent(r[:percent])} · #{r[:visits]} / #{r[:held]} main#{free}" : "No main sessions yet#{free}"
+   end %>
+<dl class="measurements">
+  <div><dt>Attendance<%= term ? " · #{h(term['name'])}" : '' %></dt><dd><%= term_row ? attendance_text[term_row] : (term ? 'Term not started' : 'No term set up') %></dd></div>
+  <div><dt>Attendance · <%= MONTHS[@today.month-1] %></dt><dd><%= attendance_text[month_row] %></dd></div>
+  <div><dt>All visits</dt><dd><%= sessions.size %></dd></div>
+  <% if admin? && term %>
+    <div class="fund-toggle"><dt>Student fund · <%= h(term['name']) %></dt>
+      <dd>
+        <form method="post" action="/athletes/<%= id %>/fund/<%= term['id'] %>/toggle">
+          <%= fields %><input type="hidden" name="from" value="profile">
+          <button class="fund-switch <%= fund_paid ? 'paid' : '' %>" aria-pressed="<%= fund_paid ? 'true' : 'false' %>"><%= fund_paid ? '✓ Paid' : 'Not paid' %></button>
+        </form>
+      </dd>
+    </div>
+  <% end %>
 </dl>
 <% unless measurements.empty? %>
   <details class="panel measurement-history">
