@@ -1,6 +1,6 @@
 <% list = @store.terms; current = @store.term_on %>
 <%= back('/settings', 'Settings') %>
-<%= heading('Terms', 'University terms, used for term attendance reports and the student fund', link('/terms/new', '＋ Add term')) %>
+<%= heading('Terms and breaks', 'University terms (term reports, student fund) and breaks (no missed sessions)', link('/terms/new', '＋ Add term')) %>
 <section class="panel">
   <% if list.empty? %>
     <%= blank('No terms yet', 'Add each term with its first and last day.') %>
@@ -14,6 +14,28 @@
               <td><b><%= h(t['name']) %></b><%= ' <span class="tag good">Current</span>' if current && current['id'] == t['id'] %></td>
               <td><%= date_label(t['starts_on'], true) %> – <%= date_label(t['ends_on'], true) %></td>
               <td class="row-actions"><a href="/fund?term=<%= t['id'] %>">Student fund</a><a href="/reports?term=<%= t['id'] %>">Attendance</a><a href="/terms/<%= t['id'] %>/edit">Edit</a><%= delete_button("/terms/#{t['id']}/delete") %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+</section>
+<% breaks = @store.breaks; now_break = @store.break_on %>
+<section class="panel">
+  <div class="panelhead"><h2>Breaks <small>no missed sessions</small></h2><a href="/terms/breaks/new">Add break ＋</a></div>
+  <% if breaks.empty? %>
+    <%= blank('No breaks yet', 'Add holidays and breaks when students go home. Main sessions in them never lower anyone’s attendance.') %>
+  <% else %>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Break</th><th>Dates</th><th><span class="sr">Actions</span></th></tr></thead>
+        <tbody>
+          <% breaks.each do |b| %>
+            <tr>
+              <td><b><%= h(b['name']) %></b><%= ' <span class="tag free">Now</span>' if now_break && now_break['id'] == b['id'] %></td>
+              <td><%= date_label(b['starts_on'], true) %> – <%= date_label(b['ends_on'], true) %></td>
+              <td class="row-actions"><a href="/terms/breaks/<%= b['id'] %>/edit">Edit</a><%= delete_button("/terms/breaks/#{b['id']}/delete") %></td>
             </tr>
           <% end %>
         </tbody>

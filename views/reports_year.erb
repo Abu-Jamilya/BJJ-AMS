@@ -15,7 +15,7 @@
   <a class="button secondary" href="/reports/year?year=<%= year + 1 %>"><%= year + 1 %> ›</a>
 </div>
 <section class="panel">
-  <div class="panelhead"><h2>Attendance by month</h2><span class="muted">percent of main sessions held that month; free sessions not counted</span></div>
+  <div class="panelhead"><h2>Attendance by month</h2><span class="muted">main attendance: percent of main sessions held that month; extra sessions not counted</span></div>
   <% if held.sum.zero? %>
     <%= blank('No sessions held this year') %>
   <% else %>
@@ -25,12 +25,12 @@
           <tr>
             <th>Athlete</th>
             <% months.each_with_index do |m, i| %><th><a href="/reports?month=<%= m.strftime('%Y-%m') %>"><%= MONTHS[i][0,3] %></a></th><% end %>
-            <th>Year</th>
+            <th>Year</th><th>Overall</th>
           </tr>
           <tr class="muted-row">
             <td>Main sessions held</td>
             <% held.each do |n| %><td><%= n.zero? ? '·' : n %></td><% end %>
-            <td><%= held.sum %></td>
+            <td><%= held.sum %></td><td></td>
           </tr>
         </thead>
         <tbody>
@@ -43,6 +43,7 @@
                 <td class="heat" style="--p:<%= p.to_i %>" title="<%= c ? "#{c[:visits]} of #{held[i]} main sessions, #{c[:extra]} free" : '' %>"><%= p.nil? ? '·' : "#{p}%" %></td>
               <% end %>
               <td><b><%= percent(r[:percent]) %></b></td>
+              <td title="all sessions, main and extra"><%= percent(r[:all_percent]) %></td>
             </tr>
           <% end %>
         </tbody>

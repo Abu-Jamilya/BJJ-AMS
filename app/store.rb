@@ -20,16 +20,26 @@ module Club
   class Store
     include Promotion
 
-    SCHEMA_VERSION = 11
+    SCHEMA_VERSION = 13
     # Every table name that may appear in dynamically built SQL.
     TABLES = %w[athletes ranks techniques sessions attendance session_techniques assessments competitions entries rules
                 submissions session_templates template_athletes template_techniques measurements series series_techniques divisions matches promotion_conditions
-                excusals terms fund_payments].freeze
+                excusals terms fund_payments breaks].freeze
     AUTO_KEEP_RECENT = 30  # newest automatic backups, whatever their age
     AUTO_KEEP_DAYS = 30    # plus the last backup of each day for this many days
     AUTO_KEEP_WEEKS = 26   # plus the last backup of each week for this many weeks
 
     attr_reader :dir, :db, :backup_dir
+    # Folder outside this Mac (iCloud Drive by default) that gets one copy of the database a day.
+    attr_accessor :offsite_dir, :offsite_error
+    OFFSITE_KEEP = 30 # daily copies kept there
+    OFFSITE_FILE = /\Aclub-\d{4}-\d{2}-\d{2}\.sqlite3\z/.freeze
+
+    # The default off-Mac folder: inside iCloud Drive when it is turned on, otherwise none.
+    def self.default_offsite_dir(home = Dir.home)
+      icloud = File.join(home, "Library", "Mobile Documents", "com~apple~CloudDocs")
+      File.directory?(icloud) ? File.join(icloud, "NU Grappling AMS Backups") : nil
+    end
 
     def self.table!(name)
       raise ArgumentError, "Unknown table #{name}" unless TABLES.include?(name)
@@ -266,18 +276,47 @@ module Club
     # Cancelled sessions never count as held.
     HELD = "held_on<=? AND cancelled=0 AND EXISTS (SELECT 1 FROM attendance a WHERE a.session_id=s.id)"
 
+    # Held sessions, each with 'main' set: whether it counts toward the main attendance track.
     def held_sessions(from, to, today = Date.today)
       last = [to, today].min.iso8601
+      days = main_days(from, [to, today].min)
       rows("SELECT s.* FROM sessions s WHERE held_on BETWEEN ? AND ? AND #{HELD} ORDER BY held_on,start_time,id", from.iso8601, last, last)
+        .each { |s| s['main'] = main_session?(s, days) }
     end
 
-    # Per-athlete attendance between two dates, best first. Only main trainings count toward the
-    # percentage; free-to-attend trainings are reported separately as extra sessions. Main sessions
-    # held while an athlete was excused are left out of their count, unless they attended anyway.
-    # Rows: {athlete:, visits:, held:, excused:, percent:, extra:, free_held:}.
+    # ISO dates on which a not-free training counts as a main one: inside a term (every date, until
+    # any term is set up) and outside university breaks. Trainings on other days are extra.
+    def main_days(from, to)
+      days = Set.new
+      return days if to < from
+      if value('SELECT COUNT(*) FROM terms').zero?
+        (from..to).each { |d| days << d.iso8601 }
+      else
+        rows('SELECT * FROM terms WHERE ends_on>=? AND starts_on<=?', from.iso8601, to.iso8601).each do |t|
+          ([Date.iso8601(t['starts_on']), from].max..[Date.iso8601(t['ends_on']), to].min).each { |d| days << d.iso8601 }
+        end
+      end
+      days - break_days(from, to)
+    end
+
+    def main_session?(session, days)
+      session['optional'].to_i.zero? && session['cancelled'].to_i.zero? && days.include?(session['held_on'])
+    end
+
+    # Whether one session counts toward the main attendance track.
+    def main_session(session)
+      date = Date.iso8601(session['held_on'])
+      main_session?(session, main_days(date, date))
+    end
+
+    # Per-athlete attendance between two dates, best first, on two tracks. The main track counts
+    # only main trainings (see main_days); free trainings, and trainings outside terms or in breaks,
+    # are extra. The overall track counts every training held. Sessions held while an athlete was
+    # excused are left out of their count, unless they attended anyway.
+    # Rows: {athlete:, visits:, held:, excused:, percent:, extra:, free_held:, all_visits:, all_held:, all_percent:}.
     def attendance_report(from, to, today = Date.today)
       all = held_sessions(from, to, today)
-      main, free = all.partition { |s| s['optional'].to_i.zero? }
+      main, free = all.partition { |s| s['main'] }
       attended = Hash.new { |h, k| h[k] = [] } # athlete id => session ids
       unless all.empty?
         rows("SELECT athlete_id, session_id FROM attendance WHERE session_id IN (#{all.map { |r| r['id'].to_i }.join(',')})")
@@ -292,13 +331,18 @@ module Club
         days = excused[a['id']]
         counted = main.reject { |s| days.include?(s['held_on']) && !mine.include?(s['id']) }
         visits = counted.count { |s| mine.include?(s['id']) }
+        everything = all.reject { |s| days.include?(s['held_on']) && !mine.include?(s['id']) }
+        all_visits = everything.count { |s| mine.include?(s['id']) }
         {athlete: a, visits: visits, held: counted.size, excused: main.size - counted.size,
          extra: (mine & free_ids).size, free_held: free.size,
-         percent: counted.empty? ? nil : (100.0 * visits / counted.size).round}
+         percent: counted.empty? ? nil : (100.0 * visits / counted.size).round,
+         all_visits: all_visits, all_held: everything.size,
+         all_percent: everything.empty? ? nil : (100.0 * all_visits / everything.size).round}
       end.sort_by { |r| [-r[:visits], -r[:extra], r[:athlete]['name'].downcase] }
     end
 
-    # {athlete id => Set of ISO dates they were excused} for a date range.
+    # {athlete id => Set of ISO dates they were excused} for a date range. (University breaks need
+    # no excusal: trainings in a break are extra, so going home never lowers anyone's attendance.)
     def excused_days(from, to)
       result = Hash.new { |h, k| h[k] = Set.new }
       rows('SELECT * FROM excusals WHERE ends_on>=? AND starts_on<=?', from.iso8601, to.iso8601).each do |e|
@@ -307,6 +351,24 @@ module Club
         (first..last).each { |d| result[e['athlete_id']] << d.iso8601 }
       end
       result
+    end
+
+    # ISO dates inside any break, within a date range.
+    def break_days(from, to)
+      days = Set.new
+      rows('SELECT * FROM breaks WHERE ends_on>=? AND starts_on<=?', from.iso8601, to.iso8601).each do |b|
+        ([Date.iso8601(b['starts_on']), from].max..[Date.iso8601(b['ends_on']), to].min).each { |d| days << d.iso8601 }
+      end
+      days
+    end
+
+    def breaks
+      rows('SELECT * FROM breaks ORDER BY starts_on DESC, id DESC')
+    end
+
+    # The break covering a date, if any.
+    def break_on(date = Date.today)
+      one('SELECT * FROM breaks WHERE starts_on<=? AND ends_on>=?', date.iso8601, date.iso8601)
     end
 
     def excusals(athlete_id)
@@ -458,7 +520,8 @@ module Club
       'techniques' => [['session_techniques', 'technique_id=?'], ['assessments', 'technique_id=?'],
                        ['template_techniques', 'technique_id=?'], ['series_techniques', 'technique_id=?']],
       'assessments' => [],
-      'measurements' => []
+      'measurements' => [],
+      'breaks' => []
     }.freeze
 
     COUNT_LABELS = {'attendance'=>'attendance records', 'assessments'=>'old assessments', 'entries'=>'tournament results',
@@ -488,6 +551,24 @@ module Club
 
     def backups
       Dir.children(@backup_dir).select { |f| f.match?(/\A\d{8}T\d{12}Z-[0-9a-f]{6}-(auto|manual|safety|upgrade|delete)\.sqlite3\z/) }.sort.reverse
+    end
+
+    # Copies the database into offsite_dir once a day, so a lost or broken Mac does not take the
+    # club records with it. Keeps the last OFFSITE_KEEP days. Returns the new file name, or nil.
+    def offsite_copy(today = Date.today)
+      return unless @offsite_dir
+      FileUtils.mkdir_p(@offsite_dir, mode: 0700)
+      name = "club-#{today.iso8601}.sqlite3"
+      return if File.exist?(File.join(@offsite_dir, name))
+      copy_to_file(@db, File.join(@offsite_dir, name))
+      offsite_copies.drop(OFFSITE_KEEP).each { |f| File.unlink(File.join(@offsite_dir, f)) }
+      name
+    end
+
+    # Daily copies in offsite_dir, newest first.
+    def offsite_copies
+      return [] unless @offsite_dir && File.directory?(@offsite_dir)
+      Dir.children(@offsite_dir).grep(OFFSITE_FILE).sort.reverse
     end
 
     def snapshot(kind, source = @db)
@@ -623,6 +704,7 @@ module Club
       required += %w[divisions matches] if version >= 6
       required << 'promotion_conditions' if version >= 8
       required += %w[excusals terms fund_payments] if version >= 10
+      required << %q(breaks) if version >= 12
       names = database.execute("SELECT name FROM sqlite_master WHERE type='table'").flatten
       raise InputError, 'The backup is missing required club tables.' unless (required - names).empty?
     end

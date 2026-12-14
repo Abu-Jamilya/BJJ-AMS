@@ -72,6 +72,9 @@ rescue Errno::EADDRINUSE
 end
 begin
   store = Club::Store.new(dir)
+  # NU_AMS_OFFSITE: folder for the daily off-Mac copy; "off" turns it off. Default: iCloud Drive.
+  offsite = ENV.fetch('NU_AMS_OFFSITE', '')
+  store.offsite_dir = offsite == 'off' ? nil : (offsite.empty? ? Club::Store.default_offsite_dir : File.expand_path(offsite))
   app = Club::Web.new(store, port, access: access, network: network, urls: urls)
   server.mount_proc('/') { |req,res| app.call(req,res) }
   %w[INT TERM].each { |sig| trap(sig) { server.shutdown } }

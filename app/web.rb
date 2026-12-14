@@ -66,6 +66,7 @@ module Club
       when %r{\A/sessions/\d+/cancel\z},'/schedule/cancel' then 'cancel_form'
       when '/terms' then 'terms'
       when '/terms/new',%r{\A/terms/\d+/edit\z} then 'term_form'
+      when '/terms/breaks/new',%r{\A/terms/breaks/\d+/edit\z} then 'break_form'
       when '/fund' then 'fund'
       when '/settings/alerts' then 'settings'
       when '/reports/year' then 'reports_year'
@@ -113,7 +114,8 @@ module Club
     end
 
     def pick(table)
-      @store.find(table, @path.split('/')[2].to_i) || (raise Missing)
+      parts = @path.split('/')
+      @store.find(table, parts[parts[2] == 'breaks' ? 3 : 2].to_i) || (raise Missing)
     end
 
     # Describes what a /…/delete path removes, for the confirmation page.
@@ -149,6 +151,10 @@ module Club
         a = @store.find('athletes', e['athlete_id'])
         {title: 'Delete excused absence', name: "#{a['name']} · #{e['reason']} · #{date_label(e['starts_on'], true)} – #{date_label(e['ends_on'], true)}",
          back: "/athletes/#{a['id']}", detail: 'Sessions in this period count toward their attendance percentage again.'}
+      when %r{\A/terms/breaks/\d+/delete\z}
+        b = pick('breaks')
+        {title: 'Delete break', name: "#{b['name']} · #{date_label(b['starts_on'], true)} – #{date_label(b['ends_on'], true)}",
+         back: '/terms', detail: 'Main sessions in these dates count toward attendance again.'}
       when %r{\A/terms/\d+/delete\z}
         t = pick('terms')
         {title: 'Delete term', name: t['name'], back: '/terms', also: @store.dependents('terms', t['id'])}
@@ -333,6 +339,18 @@ class Web
       @mutex = Mutex.new
     end
 
+    # Makes the day's off-Mac copy on the first request of each day. A failure (iCloud off,
+    # disk full) never blocks the app; it is retried the next day and shown in Settings.
+    def daily_offsite_copy
+      return if @offsite_day == Date.today || !@store.offsite_dir
+      @offsite_day = Date.today
+      @store.offsite_copy
+      @store.offsite_error = nil
+    rescue StandardError => e
+      @store.offsite_error = e.message
+      warn "Off-Mac copy: #{e.class}: #{e.message}"
+    end
+
     def call(req, res)
       res['Cache-Control'] = 'no-store'
       res['Content-Type'] = 'text/html; charset=utf-8'
@@ -354,6 +372,7 @@ class Web
         return
       end
       @mutex.synchronize do
+        daily_offsite_copy
         token = req.cookies.find { |c| c.name == Access::COOKIE }&.value
         # The Mac that runs the app is the administrator; everyone else signs in with an account.
         viewer = local ? MAC_VIEWER : @access.user_for(token)

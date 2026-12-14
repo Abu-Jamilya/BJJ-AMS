@@ -429,3 +429,7 @@ summary{padding:12px 21px;cursor:pointer;color:#d3b6ff;font-size:14px;font-weigh
                color: #ffb3bd; font: 650 13px/1 var(--sans); cursor: pointer; }
 .fund-switch.paid { border-color: #2f7d56; background: #1d3a2d; color: #9fe3c6; }
 .fund-switch:hover { filter: brightness(1.2); }
+.attendance-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.attendance-tools .search{flex:1 1 200px;width:auto}
+[data-marked-count]{color:#9fe3c6;font-weight:600}
+label.check[hidden]{display:none}

@@ -29,20 +29,18 @@ module Club
 
     # Measurements for one athlete between two ISO dates.
     def promotion_metrics(athlete_id, since, last)
-      # Main sessions held in the period, leaving out cancelled ones and days the athlete was
-      # excused (unless they attended anyway).
+      # Main sessions held in the period (see main_days), leaving out cancelled ones and days the
+      # athlete was excused (unless they attended anyway). Every other session they came to is free.
       excused = excused_days(Date.iso8601(since), Date.iso8601(last))[athlete_id]
-      main_held = rows(<<~SQL, athlete_id, since, last).count { |s| s['mine'] == 1 || !excused.include?(s['held_on']) }
-        SELECT s.held_on, EXISTS (SELECT 1 FROM attendance a WHERE a.session_id=s.id AND a.athlete_id=?) mine
-        FROM sessions s WHERE optional=0 AND cancelled=0 AND held_on BETWEEN ? AND ?
-        AND EXISTS (SELECT 1 FROM attendance a WHERE a.session_id=s.id)
+      days = main_days(Date.iso8601(since), Date.iso8601(last))
+      held = rows(<<~SQL, athlete_id, since, last)
+        SELECT s.held_on, s.optional, s.cancelled, EXISTS (SELECT 1 FROM attendance a WHERE a.session_id=s.id AND a.athlete_id=?) mine
+        FROM sessions s WHERE held_on BETWEEN ? AND ? AND EXISTS (SELECT 1 FROM attendance a WHERE a.session_id=s.id)
       SQL
-      attended = rows(<<~SQL, athlete_id, since, last)
-        SELECT s.optional, COUNT(*) n FROM attendance a JOIN sessions s ON s.id=a.session_id
-        WHERE a.athlete_id=? AND s.held_on BETWEEN ? AND ? GROUP BY s.optional
-      SQL
-      main = attended.find { |r| r['optional'] == 0 }&.fetch('n') || 0
-      free = attended.find { |r| r['optional'] == 1 }&.fetch('n') || 0
+      main_rows, free_rows = held.partition { |s| main_session?(s, days) }
+      main_held = main_rows.count { |s| s['mine'] == 1 || !excused.include?(s['held_on']) }
+      main = main_rows.count { |s| s['mine'] == 1 }
+      free = free_rows.count { |s| s['mine'] == 1 }
       results = rows(<<~SQL, athlete_id, since, last).map { |r| r['result'] }
         SELECT e.result FROM entries e JOIN competitions c ON c.id=e.competition_id
         WHERE e.athlete_id=? AND c.event_on BETWEEN ? AND ?

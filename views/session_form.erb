@@ -85,8 +85,8 @@
       </div>
     <% end %>
   </fieldset>
-  <fieldset>
-    <legend><%= template_form ? 'Usual athletes' : 'Attended' %></legend>
+  <fieldset id="attendance">
+    <legend><%= template_form ? 'Usual athletes' : 'Attended' %> <small data-marked-count></small></legend>
     <% unless template_form %>
       <p class="muted form-hint">For a planned (future) session, leave attendance empty and mark it on the day.</p>
     <% end %>
@@ -103,7 +103,12 @@
     %>
       <p class="muted">Add athletes to the roster to see their names here.</p>
     <% else %>
-      <div class="check-grid">
+      <div class="attendance-tools">
+        <input class="search" type="search" aria-label="Find athlete" placeholder="Find by name…" data-athlete-filter>
+        <button type="button" class="button secondary small" data-mark="all">Mark all</button>
+        <button type="button" class="button secondary small" data-mark="none">Clear</button>
+      </div>
+      <div class="check-grid" data-athlete-grid>
         <% team.each do |a| %>
           <label class="check">
             <input type="checkbox" name="athlete" value="<%= a['id'] %>" <%= 'checked' if members.include?(a['id'].to_s) %>>

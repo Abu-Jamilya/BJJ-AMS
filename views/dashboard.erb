@@ -13,8 +13,13 @@
   active_rows=month_report.select { |r| r[:athlete]['active']==1 && r[:percent] }
   team_percent=active_rows.empty? ? nil : (active_rows.sum { |r| r[:percent] }.to_f/active_rows.size).round
   week_end=week_start+6
+  # Quick attendance: today's trainings, or else the last one before today.
+  today_sessions=@store.sessions_by_day(@today,@today).values.flatten.reject { |s| s['cancelled']==1 }
+  last_session=today_sessions.empty? ? @store.one('SELECT * FROM sessions WHERE held_on<? AND cancelled=0 ORDER BY held_on DESC,start_time DESC,id DESC LIMIT 1',@today.iso8601) : nil
+  quick=today_sessions.map { |s| link("/sessions/#{s['id']}/edit#attendance","✓ Attendance · #{[s['start_time'],s['kind']].reject(&:empty?).join(' ')}") }
+  quick << link("/sessions/#{last_session['id']}/edit#attendance","✓ Attendance · last training, #{date_label(last_session['held_on'])}") if last_session
 %>
-<%= heading('Team overview',nil,link('/sessions/new','＋ Log session')) %>
+<%= heading('Team overview',nil,buttons(*quick,link('/sessions/new','＋ Log session',quick.empty? ? 'primary' : 'secondary'))) %>
 <section class="weekhero">
   <div class="hero-copy">
     <div class="eyebrow">

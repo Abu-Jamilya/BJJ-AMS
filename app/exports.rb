@@ -37,13 +37,13 @@ module Club
       today = Date.today
       rows = @store.roster.map do |a|
         excused = @store.excused_on(a['id'])
-        [a['first_name'].to_s.empty? ? a['name'] : a['first_name'], a['last_name'], a['nu_id'], a['club'], a['team_group'],
+        [a['first_name'].to_s.empty? ? a['name'] : a['first_name'], a['last_name'], a['nu_id'], a['phone'], a['telegram'].to_s.empty? ? '' : "@#{a['telegram']}", a['club'], a['team_group'],
          a['gender'], a['birth_date'], Store.age(a['birth_date'], today), a['training_since'],
          Store.training_length(a['training_since'], today), BELTS[a['belt']], a['stripes'], a['weight_kg'], a['height_cm'],
          a['active'] == 1 ? 'Active' : 'Paused', excused ? excused['reason'] : '', a['visits']]
       end
       ["roster-#{today.iso8601}.xlsx",
-       [['Roster', ['First name', 'Surname', 'NU ID', 'Club', 'Group', 'Gender', 'Date of birth', 'Age', 'Started training',
+       [['Roster', ['First name', 'Surname', 'NU ID', 'Phone', 'Telegram', 'Club', 'Group', 'Gender', 'Date of birth', 'Age', 'Started training',
                     'Training for', 'Belt', 'Stripes', 'Weight (kg)', 'Height (cm)', 'Status', 'Excused now', 'All visits'], rows]]]
     end
 
@@ -51,12 +51,12 @@ module Club
       label, from, to = period
       report = @store.attendance_report(from, to)
       rows = report.map do |r|
-        [r[:athlete]['name'], r[:visits], r[:held], r[:percent], r[:extra], r[:excused], r[:athlete]['active'] == 1 ? 'Active' : 'Paused']
+        [r[:athlete]['name'], r[:visits], r[:held], r[:percent], r[:extra], r[:all_visits], r[:all_held], r[:all_percent], r[:excused], r[:athlete]['active'] == 1 ? 'Active' : 'Paused']
       end
       leaders = @store.leader_counts(from, to).map { |l| [l[:name], l[:sessions], (l[:minutes] / 60.0).round(1)] }
       ["attendance-#{label}.xlsx",
-       [['Attendance', ['Athlete', 'Main sessions attended', 'Main sessions held', 'Attendance %', 'Extra (free sessions)',
-                        'Excused sessions', 'Status'], rows],
+       [['Attendance', ['Athlete', 'Main sessions attended', 'Main sessions held', 'Main attendance %', 'Extra sessions attended',
+                        'All sessions attended', 'All sessions held', 'Overall attendance %', 'Excused sessions', 'Status'], rows],
         ['Led by', ['Leader', 'Sessions led', 'Hours'], leaders]]]
     end
 

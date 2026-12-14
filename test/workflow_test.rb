@@ -885,7 +885,7 @@ class WorkflowTest < Minitest::Test
     assert_equal [1,2,50,2],report[2],'free sessions show as extra and do not raise or lower the percentage'
     body = page('/reports')
     assert_includes body,'+2'
-    assert_includes body,'plus 2 free sessions'
+    assert_includes body,'plus 2 extra sessions'
     assert_includes page('/sessions/3'),'Free to attend'
     p2 = @s.progress(2)
     assert_equal [1,2,2.0],[p2[:visits],p2[:metrics]['free_sessions'],p2[:bonus]],'free sessions are a bonus, not main attendance'
@@ -1214,13 +1214,81 @@ class WorkflowTest < Minitest::Test
     term = add_term('This term',Date.today-30,Date.today+30)
     main_session(@today,[1])
     body = page('/athletes/1')
-    ['202412345','20 years','2 years 2 months','Blue · 2 stripes','This term','100% · 1 / 1 main','Not paid'].each { |t| assert_includes body,t }
+    ['202412345','20 years','2 years 2 months','Blue · 2 stripes','Main attendance · This term','100% · 1 / 1','Overall · This term','Not paid'].each { |t| assert_includes body,t }
     assert_includes page('/athletes'),'202412345'
     # The fund switch on the profile returns to the profile.
     res = save("/athletes/1/fund/#{term}/toggle",{'from'=>'profile'})
     assert_equal '/athletes/1?saved=1',res['Location']
     assert_includes page('/athletes/1'),'✓ Paid'
     assert_includes page('/athletes/1/edit'),'value="Sadykov"'
+  end
+
+  def test_sessions_outside_terms_are_extra_on_the_main_track
+    add_athlete
+    save('/athletes/new',{'name'=>'Other','active'=>1,'belt'=>'white','stripes'=>0,'awarded_on'=>@today})
+    @s.db.execute('UPDATE ranks SET awarded_on=?',[(Date.today-40).iso8601])
+    save('/terms/new',{'name'=>'Old term','starts_on'=>(Date.today-40).iso8601,'ends_on'=>(Date.today-15).iso8601})
+    main_session((Date.today-20).iso8601,[1,2])
+    holiday = main_session((Date.today-5).iso8601,[1])   # after the term ended
+    report = @s.attendance_report(Date.today-40,Date.today).to_h { |r| [r[:athlete]['id'],r.values_at(:visits,:held,:percent,:extra,:all_visits,:all_held,:all_percent)] }
+    assert_equal [1,1,100,1,2,2,100],report[1]
+    assert_equal [1,1,100,0,1,2,50],report[2],'missing a holiday training only lowers the overall track'
+    assert_equal [1,1],@s.progress(1)[:metrics].values_at('main_sessions','free_sessions')
+    assert_includes page("/sessions/#{holiday}"),'Outside term'
+    refute_includes page('/sessions/1'),'Outside term'
+  end
+
+  def test_overview_links_to_attendance_for_today_or_last_training
+    add_athlete
+    refute_includes page('/'),'#attendance'
+    main_session((Date.today-3).iso8601,[])
+    assert_includes page('/'),'/sessions/1/edit#attendance'
+    main_session(@today,[],{'start_time'=>'18:00'})
+    body = page('/')
+    assert_includes body,'/sessions/2/edit#attendance'
+    refute_includes body,'/sessions/1/edit#attendance'
+    form = page('/sessions/2/edit')
+    assert_includes form,'data-athlete-filter'
+    assert_includes form,'data-mark="all"'
+  end
+
+  def test_contacts_are_cleaned_and_linked
+    data = {"first_name"=>"Aidar","last_name"=>"Sadykov","active"=>1,"belt"=>"white","stripes"=>0,"awarded_on"=>@today,
+            "phone"=>"+7 707  123 4567","telegram"=>"https://t.me/aidar_bjj"}
+    save("/athletes/new",data)
+    assert_equal ["+7 707 123 4567","aidar_bjj"],@s.find("athletes",1).values_at("phone","telegram")
+    body = page("/athletes/1")
+    assert_includes body,%(href="tel:+77071234567")
+    assert_includes body,%(href="https://t.me/aidar_bjj")
+    assert_includes body,"@aidar_bjj"
+    save("/athletes/new",data.merge("first_name"=>"B","telegram"=>"@ab"),422)
+    save("/athletes/new",data.merge("first_name"=>"C","phone"=>"call me"),422)
+    save("/athletes/new",data.merge("first_name"=>"D","telegram"=>"@d_user","phone"=>""))
+    assert_equal "d_user",@s.find("athletes",2)["telegram"]
+  end
+
+  def test_breaks_never_count_as_missed_sessions
+    add_athlete
+    save('/athletes/new',{'name'=>'Other','active'=>1,'belt'=>'white','stripes'=>0,'awarded_on'=>@today})
+    @s.db.execute('UPDATE ranks SET awarded_on=?',[(Date.today-30).iso8601])
+    main_session((Date.today-20).iso8601,[1,2])
+    main_session((Date.today-10).iso8601,[1])   # in the break: athlete 2 went home
+    main_session((Date.today-9).iso8601,[])     # in the break: nobody came
+    save('/terms/breaks/new',{'name'=>'Winter break','starts_on'=>(Date.today-12).iso8601,'ends_on'=>(Date.today-5).iso8601})
+    save('/terms/breaks/new',{'name'=>'Overlap','starts_on'=>(Date.today-6).iso8601,'ends_on'=>@today},422)
+    report = @s.attendance_report(Date.today-30,Date.today).map { |r| [r[:athlete]['id'],[r[:visits],r[:held],r[:percent]]] }.to_h
+    assert_equal [1,1,100],report[1],'a break session is extra training, not main'
+    full = @s.attendance_report(Date.today-30,Date.today).to_h { |r| [r[:athlete]['id'],r.values_at(:extra,:all_visits,:all_held,:all_percent)] }
+    assert_equal [1,2,2,100],full[1],'the overall track counts every session'
+    assert_equal [0,1,2,50],full[2]
+    assert_equal [1,1,100],report[2],'missing a break session does not count'
+    progress = @s.progress(2,@s.current_rank(2))
+    assert_equal 1,progress[:visits]
+    body = page('/terms')
+    assert_includes body,'Winter break'
+    assert_includes page('/terms/breaks/1/edit'),'value="Winter break"'
+    save('/terms/breaks/1/delete',{})
+    assert_equal [1,2,50],@s.attendance_report(Date.today-30,Date.today).find { |r| r[:athlete]['id']==2 }.values_at(:visits,:held,:percent)
   end
 
   def test_inactivity_alert_lists_athletes_without_recent_training
@@ -1257,5 +1325,25 @@ class WorkflowTest < Minitest::Test
       assert_includes body.force_encoding('UTF-8').scrub,text,path
     end
     assert_equal 404,http('GET','/export/secrets.xlsx').status
+  end
+
+  def test_daily_off_mac_copy
+    refute_includes page('/settings'),'Latest:'
+    folder = File.join(@dir,'icloud','NU Grappling AMS Backups')
+    @s.offsite_dir = folder
+    add_athlete
+    copies = Dir.children(folder)
+    assert_equal ["club-#{@today}.sqlite3"],copies
+    page('/athletes')
+    assert_equal 1,Dir.children(folder).size,'one copy a day'
+    copy = SQLite3::Database.new(File.join(folder,copies.first))
+    assert_equal 0,copy.get_first_value('SELECT COUNT(*) FROM athletes'),'copied before the first save of the day'
+    copy.close
+    assert_includes page('/settings'),'Latest:'
+    # Old copies beyond 30 days are pruned on the next day's copy.
+    35.times { |i| FileUtils.touch(File.join(folder,"club-#{(Date.today-40+i).iso8601}.sqlite3")) }
+    @s.offsite_copy(Date.today+1)
+    assert_equal 30,@s.offsite_copies.size
+    assert_equal "club-#{(Date.today+1).iso8601}.sqlite3",@s.offsite_copies.first
   end
 end

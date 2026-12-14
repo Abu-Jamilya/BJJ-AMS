@@ -41,14 +41,20 @@
   <div><dt>Belt</dt><dd><%= h(BELTS[rank['belt']]) %> · <%= amount(rank['stripes'],%w[stripe stripes]) %></dd></div>
   <div><dt>Weight</dt><dd><%= a['weight_kg'] ? "#{format('%g',a['weight_kg'])} kg" : 'Not recorded' %></dd></div>
   <div><dt>Height</dt><dd><%= a['height_cm'] ? "#{format('%g',a['height_cm'])} cm" : 'Not recorded' %></dd></div>
+  <div><dt>Phone</dt><dd><%= a['phone'].to_s.empty? ? 'Not recorded' : %(<a href="tel:#{h(a['phone'].delete(' ()-'))}">#{h(a['phone'])}</a>) %></dd></div>
+  <div><dt>Telegram</dt><dd><%= a['telegram'].to_s.empty? ? 'Not recorded' : %(<a href="https://t.me/#{h(a['telegram'])}" target="_blank" rel="noopener">@#{h(a['telegram'])}</a>) %></dd></div>
 </dl>
-<% attendance_text = ->(r) do
-     free = r && r[:extra].positive? ? " · +#{r[:extra]} free" : ''
-     r && r[:held].positive? ? "#{percent(r[:percent])} · #{r[:visits]} / #{r[:held]} main#{free}" : "No main sessions yet#{free}"
-   end %>
+<% main_text = ->(r) do
+     extra = r && r[:extra].positive? ? " · +#{r[:extra]} extra" : ''
+     r && r[:held].positive? ? "#{percent(r[:percent])} · #{r[:visits]} / #{r[:held]}#{extra}" : "No main sessions yet#{extra}"
+   end
+   overall_text = ->(r) { r && r[:all_held].positive? ? "#{percent(r[:all_percent])} · #{r[:all_visits]} / #{r[:all_held]}" : 'No sessions yet' }
+   term_label = term ? " · #{h(term['name'])}" : ''
+   no_term = term ? 'Term not started' : 'No term set up' %>
 <dl class="measurements">
-  <div><dt>Attendance<%= term ? " · #{h(term['name'])}" : '' %></dt><dd><%= term_row ? attendance_text[term_row] : (term ? 'Term not started' : 'No term set up') %></dd></div>
-  <div><dt>Attendance · <%= MONTHS[@today.month-1] %></dt><dd><%= attendance_text[month_row] %></dd></div>
+  <div title="Main trainings in term time; free and holiday trainings are extra"><dt>Main attendance<%= term_label %></dt><dd><%= term_row ? main_text[term_row] : no_term %></dd></div>
+  <div title="Every training held, main and extra"><dt>Overall<%= term_label %></dt><dd><%= term_row ? overall_text[term_row] : no_term %></dd></div>
+  <div><dt><%= MONTHS[@today.month-1] %> · main / overall</dt><dd><%= month_row && month_row[:held].positive? ? percent(month_row[:percent]) : '—' %> / <%= month_row && month_row[:all_held].positive? ? percent(month_row[:all_percent]) : '—' %></dd></div>
   <div><dt>All visits</dt><dd><%= sessions.size %></dd></div>
   <% if admin? && term %>
     <div class="fund-toggle"><dt>Student fund · <%= h(term['name']) %></dt>

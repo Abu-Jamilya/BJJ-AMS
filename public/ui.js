@@ -33,3 +33,36 @@ if (eventPicker) {
 document.querySelectorAll('[data-print]').forEach(button => {
   button.addEventListener('click', () => window.print());
 });
+
+// Attendance on the session form: find by name, mark or clear everyone shown, live count.
+const athleteGrid = document.querySelector('[data-athlete-grid]');
+if (athleteGrid) {
+  const fieldset = athleteGrid.closest('fieldset');
+  const filter = fieldset.querySelector('[data-athlete-filter]');
+  const count = fieldset.querySelector('[data-marked-count]');
+  const boxes = [...athleteGrid.querySelectorAll('input[type=checkbox]')];
+  const showCount = () => {
+    const n = boxes.filter(b => b.checked).length;
+    count.textContent = n ? `${n} marked` : '';
+  };
+  filter.addEventListener('input', () => {
+    const query = filter.value.trim().toLocaleLowerCase();
+    boxes.forEach(b => { b.closest('label').hidden = !b.closest('label').textContent.toLocaleLowerCase().includes(query); });
+  });
+  // Enter in the search box ticks the only match instead of submitting the form.
+  filter.addEventListener('keydown', event => {
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+    const shown = boxes.filter(b => !b.closest('label').hidden);
+    if (shown.length === 1) { shown[0].checked = true; filter.value = ''; filter.dispatchEvent(new Event('input')); showCount(); }
+  });
+  fieldset.querySelectorAll('[data-mark]').forEach(button => {
+    button.addEventListener('click', () => {
+      boxes.filter(b => !b.closest('label').hidden).forEach(b => { b.checked = button.dataset.mark === 'all'; });
+      showCount();
+    });
+  });
+  athleteGrid.addEventListener('change', showCount);
+  window.addEventListener('pageshow', showCount);
+  showCount();
+}

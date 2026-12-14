@@ -6,6 +6,7 @@
   details = [s['club'], date_label(s['held_on'],true), time_range(s), s['kind'], "#{s['minutes']} min", s['leader'].empty? ? '' : "Led by #{s['leader']}"].reject(&:empty?)
   planned = s['held_on'] > @today.iso8601
   series = s['series_id'] && @store.find('series', s['series_id'])
+  outside = s['optional'].to_i.zero? && s['cancelled'].to_i.zero? && !@store.main_session(s)
 %>
 <%= back('/sessions','All sessions') %><%= heading(s['title'],details.join(' · '),buttons(s['cancelled'] == 1 ? nil : link("/sessions/#{id}/edit",'Edit','secondary'), s['cancelled'] == 1 ? nil : %(<a class="danger-link" href="/sessions/#{id}/cancel">Cancel session</a>), delete_button("/sessions/#{id}/delete",'Delete session'))) %>
 <% if s['cancelled'] == 1 %>
@@ -14,10 +15,11 @@
     <form method="post" action="/sessions/<%= id %>/restore" class="inline-form"><%= fields %><button class="button secondary small">Restore session</button></form>
   </div>
 <% end %>
-<% if planned || series || s['optional'].to_i == 1 %>
+<% if planned || series || s['optional'].to_i == 1 || outside %>
   <p class="session-flags">
     <% if planned %><span class="tag">Planned</span><% end %>
-    <% if s['optional'].to_i == 1 %><span class="tag free">Free to attend</span> <span class="muted">not counted in attendance percentages</span><% end %>
+    <% if s['optional'].to_i == 1 %><span class="tag free">Free to attend</span> <span class="muted">counts as extra training, not in main attendance</span><% end %>
+    <% if outside %><span class="tag free">Outside term</span> <span class="muted">holiday or break: counts as extra training, not in main attendance</span><% end %>
     <% if series %><span class="tag">Repeats <%= h(weekday_names(series['weekdays'])) %></span><% if s['customized'] == 1 %> <span class="tag">Edited separately</span><% end %> <a href="/series/<%= series['id'] %>/edit">Edit repeating training</a><% end %>
   </p>
 <% end %>

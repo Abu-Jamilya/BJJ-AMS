@@ -66,6 +66,10 @@ when %r{\A/matches/(\d+)\z} then record_match($1.to_i)
       when %r{\A/sessions/(\d+)/restore\z} then restore_session($1.to_i)
       when '/schedule/cancel' then cancel_range
       when %r{\A/terms/(new|\d+/edit)\z} then term(edit_id($1))
+      when %r{\A/terms/breaks/(new|\d+/edit)\z} then break_period(edit_id($1))
+      when %r{\A/terms/breaks/(\d+)/delete\z}
+        @store.delete_record('breaks',$1.to_i)
+        '/terms'
       when %r{\A/terms/(\d+)/delete\z}
         @store.delete_record('terms',$1.to_i)
         '/terms'
@@ -183,6 +187,16 @@ when %r{\A/matches/(\d+)\z} then record_match($1.to_i)
         attrs['training_since'] = field('training_since', optional:true).empty? ? nil : day('training_since')
       end
       attrs['club'] = field('club', optional:true, max:120) if @params.key?('club')
+      if @params.key?('phone')
+        phone = field('phone', optional:true, max:30).squeeze(' ')
+        raise InputError, 'Write the phone number with digits only, e.g. +7 707 123 4567.' unless phone.empty? || phone.match?(/\A\+?[0-9][0-9 ()-]{5,24}\z/)
+        attrs['phone'] = phone
+      end
+      if @params.key?('telegram')
+        telegram = field('telegram', optional:true, max:60).sub(%r{\A(https?://)?(t\.me|telegram\.me)/}i, '').delete_prefix('@')
+        raise InputError, 'A Telegram username has 4 to 32 letters, digits or underscores.' unless telegram.empty? || telegram.match?(/\A[A-Za-z0-9_]{4,32}\z/)
+        attrs['telegram'] = telegram
+      end
       attrs['weight_kg'] = measurement('weight_kg', 'Weight (kg)', 1000) if @params.key?('weight_kg')
       attrs['height_cm'] = measurement('height_cm', 'Height (cm)', 300) if @params.key?('height_cm')
       if @params.key?('birth_date')
@@ -388,6 +402,16 @@ when %r{\A/matches/(\d+)\z} then record_match($1.to_i)
       overlap = @store.one('SELECT name FROM terms WHERE starts_on<=? AND ends_on>=? AND id!=?', ends_on, starts_on, id || 0)
       raise InputError, "These dates overlap #{overlap['name']}." if overlap
       write('terms', id, 'name'=>field('name', max: 60), 'starts_on'=>starts_on, 'ends_on'=>ends_on)
+      '/terms'
+    end
+
+    # A university break: main sessions in it never count as missed.
+    def break_period(id)
+      starts_on, ends_on = day('starts_on', future: true), day('ends_on', future: true)
+      raise InputError, 'The end date must be on or after the start date.' if ends_on < starts_on
+      overlap = @store.one('SELECT name FROM breaks WHERE starts_on<=? AND ends_on>=? AND id!=?', ends_on, starts_on, id || 0)
+      raise InputError, "These dates overlap #{overlap['name']}." if overlap
+      write('breaks', id, 'name'=>field('name', max: 60), 'starts_on'=>starts_on, 'ends_on'=>ends_on)
       '/terms'
     end
 

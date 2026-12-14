@@ -31,6 +31,16 @@
     </div>
     <div class="pair">
       <label>
+        Phone <small>optional</small>
+        <input name="phone" type="tel" maxlength="30" autocomplete="off" value="<%= h(val('phone',a['phone'])) %>" placeholder="e.g. +7 707 123 4567">
+      </label>
+      <label>
+        Telegram <small>optional, username</small>
+        <input name="telegram" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" value="<%= h(val('telegram',a['telegram'])) %>" placeholder="e.g. @username">
+      </label>
+    </div>
+    <div class="pair">
+      <label>
         Group <small>optional</small>
         <input name="team_group" maxlength="80" value="<%= h(val('team_group',a['team_group'])) %>" placeholder="e.g. Competition team">
       </label>

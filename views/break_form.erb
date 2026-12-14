@@ -1,0 +1,17 @@
+<%
+  editing = @path.end_with?('/edit')
+  b = editing ? pick('breaks') : {}
+%>
+<%= back('/terms', 'Terms and breaks') %><%= heading(editing ? "Edit #{b['name']}" : 'New break') %>
+<form method="post" class="form panel">
+  <%= fields(b['version']) %>
+  <fieldset>
+    <label>Name <input name="name" required maxlength="60" placeholder="e.g. Winter break" value="<%= h(val('name', b['name'])) %>" autofocus></label>
+    <div class="pair">
+      <label>First day <input type="date" name="starts_on" required value="<%= h(val('starts_on', b['starts_on'])) %>"></label>
+      <label>Last day <input type="date" name="ends_on" required value="<%= h(val('ends_on', b['ends_on'])) %>"></label>
+    </div>
+    <small>Trainings still happen. Main sessions in these days never count as missed, and anyone who comes still gets the visit.</small>
+  </fieldset>
+  <div class="form-actions"><button class="button primary">Save break</button><a href="/terms">Cancel</a></div>
+</form>

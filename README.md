@@ -145,7 +145,9 @@ Payments are kept per term, so everyone starts as not paid in a new term. If no 
 | No-Gi training · morning | Mon, Wed, Fri | 09:00–11:00 | Free to attend |
 | No-Gi open session · Sunday | Sun | 18:00–20:00 | Free to attend |
 
-**Main and free trainings.** Every session, template and repeating training has a **Free to attend** box. Main trainings count toward attendance percentages. Free ones still record who came, but they are shown separately as **extra** training and never raise or lower anyone's percentage. Free sessions have a green **Free** tag, and a dashed outline in the calendar. Promotions count every attended session, main or free.
+**Main and free trainings.** Every session, template and repeating training has a **Free to attend** box. Main trainings count toward attendance percentages. Free ones still record who came, but they are shown separately as **extra** training and never raise or lower anyone's main percentage. Trainings held outside every term (holidays such as the winter break) or inside a university break are extra too, even if they are main trainings; they get an **Outside term** tag. Until a term is set up, every date counts as term time.
+
+**Two attendance tracks.** Reports, the year overview, the Excel export and each profile show **Main attendance** (main trainings in term time) and **Overall** (every training held, main and extra). Free sessions have a green **Free** tag, and a dashed outline in the calendar. Promotions count every attended session, main or free.
 
 **Repeat weekly** on a template creates a repeating training on its usual days, for the whole term at once. **Log session** starts a single session dated today: mark the athletes who actually attended, and save. Edit a template to change its days, times, leader or usual athletes, or choose **New template**.
 
@@ -183,7 +185,8 @@ The athlete profile and the promotion page show each path as a checklist (✓ me
 The live SQLite file is `~/Library/Application Support/NU Grappling AMS/club.sqlite3`. To find it in Finder, press **Command+Shift+G** and enter `~/Library/Application Support/NU Grappling AMS/`. The adjacent `backups/` folder holds complete database copies.
 
 - After each save the app creates an automatic backup. It keeps the latest 30, plus the last one of each day for 30 days and of each week for 26 weeks. Manual backups and copies made before a deletion, upgrade, or restore are always kept.
-- To keep a copy off the Mac, open **Settings → Create backup**, expand **Available backups**, choose **Download**, and copy the file to an external drive.
+- **Off-Mac copy.** When iCloud Drive is turned on, the app copies the database once a day (on the first page you open) to `iCloud Drive/NU Grappling AMS Backups/club-YYYY-MM-DD.sqlite3` and keeps the last 30 days. Settings shows the latest copy. Set `NU_AMS_OFFSITE` to another folder (for example a Google Drive folder), or to `off`.
+- To keep another copy, open **Settings → Create backup**, expand **Available backups**, choose **Download**, and copy the file to an external drive.
 - To restore a journal, stop the server, open **Restore.command**, choose a backup, and type `RESTORE`. The app verifies the selected file and preserves the previous database before replacing it. Relaunch with **Start.command**.
 - Earlier journals upgrade automatically at startup. A copy is saved before the upgrade. Older backups can also be restored and upgraded. Athlete names, coach notes, and custom session content retain their original wording.
 - Backups contain athlete profiles and measurements. Store them somewhere private. Started with **Start.command**, the server accepts connections from this Mac only and can be used by local users who have access to the running server. **Start for phones.command** also accepts signed-in devices on the local network.

@@ -16,6 +16,16 @@
     <p>
       Database on this Mac <code class="path"><%= h(File.join(@store.dir,'club.sqlite3')) %></code>
     </p>
+    <% copies = @store.offsite_copies %>
+    <p>
+      <% if @store.offsite_dir %>
+        Off-Mac copy, once a day <code class="path"><%= h(@store.offsite_dir.sub(%r{\A.*/Mobile Documents/com~apple~CloudDocs}, 'iCloud Drive')) %></code>
+        <%= copies.empty? ? 'No copy yet.' : "Latest: #{date_label(copies.first[/\d{4}-\d{2}-\d{2}/], true)} · #{copies.size} kept (last 30 days)." %>
+        <% if @store.offsite_error %><br><b>The last copy failed: <%= h(@store.offsite_error) %></b><% end %>
+      <% else %>
+        <b>No off-Mac copy.</b> Turn on iCloud Drive (System Settings → Apple Account → iCloud) and restart the app, so a lost or broken Mac doesn't take the records with it.
+      <% end %>
+    </p>
     <p>
       Download a copy to keep on an external drive. To restore it, stop the server and open <code>Restore.command</code> in the project folder.
     </p>
